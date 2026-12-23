@@ -1,0 +1,2246 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinPulse — Controle de Gastos & Investimentos</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            surface: '#0f172a',
+            card: '#111827',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (XLSX) via CDN -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+  <!-- PDF.js via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #090d16;
+      color: #f1f5f9;
+    }
+    /* Custom scrollbar for dark mode */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Mobile Header -->
+  <header class="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900/95 border-b border-slate-800 sticky top-0 z-30 backdrop-blur">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+        <i data-lucide="trending-up" class="w-4 h-4 text-white"></i>
+      </div>
+      <span class="font-bold text-base tracking-tight text-white">FinPulse</span>
+    </div>
+    <button id="mobile-menu-btn" class="p-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition" aria-label="Abrir menu">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+  </header>
+
+  <!-- Sidebar Overlay (Mobile) -->
+  <div id="sidebar-overlay" class="fixed inset-0 bg-black/60 z-30 hidden md:hidden backdrop-blur-sm"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed md:sticky top-0 left-0 z-40 h-screen w-64 bg-slate-900 border-r border-slate-800/80 flex flex-col justify-between transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+    <div>
+      <!-- Brand -->
+      <div class="px-5 py-6 flex items-center justify-between border-b border-slate-800/70">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+            <i data-lucide="trending-up" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <h1 class="font-bold text-lg leading-none text-white tracking-tight">FinPulse</h1>
+            <p class="text-[11px] text-slate-400 mt-1">Gastos & Investimentos</p>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" class="md:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Nav Links -->
+      <nav class="p-3 space-y-1 mt-2" id="main-nav">
+        <button data-tab="overview" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>Visão Geral</span>
+        </button>
+        <button data-tab="expenses" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="wallet" class="w-4 h-4"></i>
+          <span>Controle de Gastos</span>
+        </button>
+        <button data-tab="investments" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="candlestick-chart" class="w-4 h-4"></i>
+          <span>Investimentos</span>
+        </button>
+        <button data-tab="import" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="file-up" class="w-4 h-4"></i>
+          <span>Importar Extratos</span>
+        </button>
+        <button data-tab="settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span>Regras & Dados</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Privacy Badge -->
+    <div class="p-4 border-t border-slate-800/70">
+      <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-start gap-2.5">
+        <div class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 shrink-0 mt-0.5">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-emerald-400">100% Local no Navegador</p>
+          <p class="text-[11px] text-slate-400 leading-relaxed mt-0.5">Seus extratos e dados ficam salvos apenas no seu dispositivo.</p>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+    <div class="max-w-7xl mx-auto space-y-6">
+
+      <!-- ========================================================= -->
+      <!-- TAB 1: VISÃO GERAL                                        -->
+      <!-- ========================================================= -->
+      <section id="tab-overview" class="tab-section space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-white tracking-tight">Visão Geral</h2>
+            <p class="text-sm text-slate-400 mt-0.5">Resumo consolidado do seu patrimônio e fluxo de caixa.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="switchTab('import')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition shadow-lg shadow-indigo-600/20">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              Importar Extrato
+            </button>
+            <button onclick="openExpenseModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              Novo Gasto
+            </button>
+          </div>
+        </div>
+
+        <!-- Overview KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+              <span>PATRIMÔNIO CONSOLIDADO</span>
+              <i data-lucide="landmark" class="w-4 h-4 text-indigo-400"></i>
+            </div>
+            <p id="ov-net-worth" class="text-2xl font-bold text-white">R$ 0,00</p>
+            <p id="ov-net-worth-sub" class="text-xs text-slate-400 mt-1.5">Investimentos + Saldo em Caixa</p>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+              <span>CARTEIRA DE INVESTIMENTOS</span>
+              <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <p id="ov-portfolio" class="text-2xl font-bold text-white">R$ 0,00</p>
+            <p id="ov-portfolio-sub" class="text-xs mt-1.5 font-medium text-emerald-400">+0,00% acumulado</p>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+              <span>SALDO DO ÚLTIMO MÊS</span>
+              <i data-lucide="arrow-left-right" class="w-4 h-4 text-sky-400"></i>
+            </div>
+            <p id="ov-month-balance" class="text-2xl font-bold text-white">R$ 0,00</p>
+            <p id="ov-month-sub" class="text-xs text-slate-400 mt-1.5">Taxa de poupança: 0%</p>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+              <span>PROVENTOS ACUMULADOS</span>
+              <i data-lucide="coins" class="w-4 h-4 text-amber-400"></i>
+            </div>
+            <p id="ov-dividends" class="text-2xl font-bold text-emerald-400">R$ 0,00</p>
+            <p class="text-xs text-slate-400 mt-1.5">Dividendos, JCP e rendimentos</p>
+          </div>
+        </div>
+
+        <!-- Overview Charts & Alerts -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="font-semibold text-white">Fluxo de Caixa Mensal</h3>
+                <p class="text-xs text-slate-400">Comparativo de receitas e despesas recentes</p>
+              </div>
+              <button onclick="switchTab('expenses')" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">Ver detalhes &rarr;</button>
+            </div>
+            <div class="h-64 relative">
+              <canvas id="ov-cashflow-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="font-semibold text-white">Alocação da Carteira</h3>
+                <p class="text-xs text-slate-400">Distribuição por classe de ativo</p>
+              </div>
+              <button onclick="switchTab('investments')" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">Abrir &rarr;</button>
+            </div>
+            <div class="h-52 relative flex-1">
+              <canvas id="ov-allocation-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Insights & Recent Activity -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 class="font-semibold text-white flex items-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+              Alertas & Insights
+            </h3>
+            <div id="ov-insights" class="space-y-2.5 text-sm"></div>
+          </div>
+
+          <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-semibold text-white">Últimas Movimentações</h3>
+              <button onclick="switchTab('expenses')" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">Ver todas</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="text-xs text-slate-400 border-b border-slate-800">
+                  <tr>
+                    <th class="py-2 pr-3">Data</th>
+                    <th class="py-2 px-3">Descrição</th>
+                    <th class="py-2 px-3">Categoria</th>
+                    <th class="py-2 pl-3 text-right">Valor</th>
+                  </tr>
+                </thead>
+                <tbody id="ov-recent-tx" class="divide-y divide-slate-800/60"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 2: CONTROLE DE GASTOS                                 -->
+      <!-- ========================================================= -->
+      <section id="tab-expenses" class="tab-section hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-white tracking-tight">Controle de Gastos</h2>
+            <p class="text-sm text-slate-400 mt-0.5">Acompanhe receitas, despesas e categorização inteligente.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openExpenseModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition shadow-lg shadow-indigo-600/20">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              Lançamento Manual
+            </button>
+            <button onclick="switchTab('import')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition">
+              <i data-lucide="file-up" class="w-4 h-4"></i>
+              Importar Extrato
+            </button>
+          </div>
+        </div>
+
+        <!-- Expense KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <span class="text-xs font-medium text-slate-400">RECEITA TOTAL</span>
+            <p id="exp-kpi-income" class="text-2xl font-bold text-emerald-400 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <span class="text-xs font-medium text-slate-400">DESPESA TOTAL</span>
+            <p id="exp-kpi-expense" class="text-2xl font-bold text-rose-400 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <span class="text-xs font-medium text-slate-400">SALDO DO PERÍODO</span>
+            <p id="exp-kpi-balance" class="text-2xl font-bold text-white mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <span class="text-xs font-medium text-slate-400">TAXA DE POUPANÇA</span>
+            <p id="exp-kpi-savings" class="text-2xl font-bold text-indigo-400 mt-1">0,0%</p>
+          </div>
+        </div>
+
+        <!-- Expense Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+          <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-semibold text-white mb-1">Gastos por Categoria</h3>
+            <p class="text-xs text-slate-400 mb-4">Distribuição das despesas no filtro atual</p>
+            <div class="h-64 relative">
+              <canvas id="exp-category-chart"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <h3 class="font-semibold text-white mb-1">Evolução Mensal</h3>
+            <p class="text-xs text-slate-400 mb-4">Receitas vs. Despesas ao longo dos meses</p>
+            <div class="h-64 relative">
+              <canvas id="exp-monthly-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filters & Table -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Mês / Período</label>
+              <select id="filter-month" onchange="renderExpenses()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+                <option value="ALL">Todos os meses</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Categoria</label>
+              <select id="filter-category" onchange="renderExpenses()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+                <option value="ALL">Todas as categorias</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Conta / Banco</label>
+              <select id="filter-account" onchange="renderExpenses()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+                <option value="ALL">Todas as contas</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Buscar descrição</label>
+              <input id="filter-search" oninput="renderExpenses()" type="text" placeholder="Ex: iFood, Uber..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+                <tr>
+                  <th class="py-3 pr-3">Data</th>
+                  <th class="py-3 px-3">Descrição</th>
+                  <th class="py-3 px-3">Conta</th>
+                  <th class="py-3 px-3">Categoria</th>
+                  <th class="py-3 px-3 text-right">Valor</th>
+                  <th class="py-3 pl-3 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="exp-table-body" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+          <p id="exp-empty-state" class="hidden text-center py-8 text-slate-500 text-sm">Nenhuma movimentação encontrada para os filtros selecionados.</p>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 3: INVESTIMENTOS                                      -->
+      <!-- ========================================================= -->
+      <section id="tab-investments" class="tab-section hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-white tracking-tight">Carteira de Investimentos</h2>
+            <p class="text-sm text-slate-400 mt-0.5">Rentabilidade por cota (TWR), preço médio, proventos e cotações B3.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-fetch-quotes" onclick="fetchB3Quotes()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition shadow-lg shadow-emerald-600/20">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              Atualizar Cotações B3
+            </button>
+            <button onclick="openInvestmentModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              Nova Operação
+            </button>
+          </div>
+        </div>
+
+        <!-- Investment KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <span class="text-xs font-medium text-slate-400">PATRIMÔNIO TOTAL</span>
+            <p id="inv-kpi-total" class="text-2xl font-bold text-white mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <span class="text-xs font-medium text-slate-400">TOTAL APLICADO</span>
+            <p id="inv-kpi-invested" class="text-2xl font-bold text-slate-200 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <span class="text-xs font-medium text-slate-400">RESULTADO TOTAL (C/ PROVENTOS)</span>
+            <p id="inv-kpi-result" class="text-2xl font-bold text-emerald-400 mt-1">R$ 0,00</p>
+            <p id="inv-kpi-result-pct" class="text-xs font-medium text-emerald-400 mt-0.5">+0,00%</p>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <span class="text-xs font-medium text-slate-400">PROVENTOS ACUMULADOS</span>
+            <p id="inv-kpi-dividends" class="text-2xl font-bold text-amber-400 mt-1">R$ 0,00</p>
+          </div>
+        </div>
+
+        <!-- Investment Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+          <div class="lg:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 id="inv-line-title" class="font-semibold text-white">Rentabilidade da Carteira (TWR) vs. CDI</h3>
+                <p id="inv-line-sub" class="text-xs text-slate-400">Evolução percentual acumulada ajustada por aportes</p>
+              </div>
+              <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs">
+                <button id="btn-chart-twr" onclick="setInvLineMode('twr')" class="px-3 py-1 rounded-lg bg-indigo-600 text-white font-medium transition">Rentabilidade %</button>
+                <button id="btn-chart-equity" onclick="setInvLineMode('equity')" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">Patrimônio R$</button>
+              </div>
+            </div>
+            <div class="h-64 relative">
+              <canvas id="inv-evolution-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h3 class="font-semibold text-white">Alocação</h3>
+                <p class="text-xs text-slate-400">Composição atual da carteira</p>
+              </div>
+              <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs">
+                <button id="btn-alloc-class" onclick="setInvAllocMode('class')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium transition">Classe</button>
+                <button id="btn-alloc-asset" onclick="setInvAllocMode('asset')" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition">Ativo</button>
+              </div>
+            </div>
+            <div class="h-64 relative">
+              <canvas id="inv-allocation-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Portfolio Assets Table -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-semibold text-white">Ativos na Carteira</h3>
+              <p class="text-xs text-slate-400">Clique no Preço Atual para editar manualmente qualquer cotação.</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+                <tr>
+                  <th class="py-3 pr-3">Ativo</th>
+                  <th class="py-3 px-2">Classe</th>
+                  <th class="py-3 px-2 text-right">Qtd</th>
+                  <th class="py-3 px-2 text-right">Preço Médio</th>
+                  <th class="py-3 px-2 text-right">Preço Atual</th>
+                  <th class="py-3 px-2 text-right">Valor Atual</th>
+                  <th class="py-3 px-2 text-right">% Cart.</th>
+                  <th class="py-3 px-2 text-right">Proventos</th>
+                  <th class="py-3 px-2 text-right">Resultado</th>
+                  <th class="py-3 pl-2 text-right">Rentab.</th>
+                </tr>
+              </thead>
+              <tbody id="inv-portfolio-body" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Operations History -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-semibold text-white">Histórico de Operações</h3>
+              <p class="text-xs text-slate-400">Compras, vendas e proventos registrados</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+                <tr>
+                  <th class="py-2.5 pr-3">Data</th>
+                  <th class="py-2.5 px-3">Tipo</th>
+                  <th class="py-2.5 px-3">Ativo</th>
+                  <th class="py-2.5 px-3">Classe</th>
+                  <th class="py-2.5 px-3 text-right">Qtd</th>
+                  <th class="py-2.5 px-3 text-right">Preço Unit.</th>
+                  <th class="py-2.5 px-3 text-right">Total</th>
+                  <th class="py-2.5 pl-3 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="inv-ops-body" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 4: IMPORTAR EXTRATOS                                  -->
+      <!-- ========================================================= -->
+      <section id="tab-import" class="tab-section hidden space-y-6">
+        <div>
+          <h2 class="text-2xl font-bold text-white tracking-tight">Importar Extratos</h2>
+          <p class="text-sm text-slate-400 mt-0.5">Leitura 100% local de arquivos CSV, XLSX, OFX e PDF com deduplicação automática.</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+          <!-- Import Options -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1.5">Tipo de Extrato</label>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="imp-type-expenses" onclick="setImportType('expenses')" class="px-3 py-2.5 rounded-xl border text-sm font-medium transition flex items-center justify-center gap-2 bg-indigo-600/20 border-indigo-500 text-indigo-300">
+                  <i data-lucide="wallet" class="w-4 h-4"></i>
+                  Bancário / Cartão
+                </button>
+                <button type="button" id="imp-type-investments" onclick="setImportType('investments')" class="px-3 py-2.5 rounded-xl border text-sm font-medium transition flex items-center justify-center gap-2 bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200">
+                  <i data-lucide="candlestick-chart" class="w-4 h-4"></i>
+                  Corretora / Ativos
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1.5">Instituição / Conta</label>
+              <input id="imp-institution" type="text" value="Nubank" placeholder="Ex: Nubank, Itaú, BTG Pactual, XP..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <!-- Dropzone -->
+          <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/60 rounded-2xl p-8 text-center transition cursor-pointer">
+            <input type="file" id="file-input" class="hidden" accept=".csv,.xlsx,.xls,.ofx,.pdf" />
+            <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-medium text-white">Arraste e solte seu extrato aqui, ou clique para selecionar</p>
+            <p class="text-xs text-slate-400 mt-1">Suporta <span class="text-slate-300 font-medium">.CSV, .XLSX, .XLS, .OFX e .PDF</span></p>
+          </div>
+
+          <!-- Preview Area -->
+          <div id="import-preview-area" class="hidden space-y-4 pt-2">
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-950 border border-slate-800 rounded-xl p-4">
+              <div class="flex flex-wrap items-center gap-4 text-sm">
+                <span class="text-slate-300 font-medium" id="imp-file-name">arquivo.csv</span>
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 text-xs font-semibold" id="imp-new-count">0 novos</span>
+                <span class="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 text-xs font-semibold" id="imp-dup-count">0 duplicados ignorados</span>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="cancelImport()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Cancelar</button>
+                <button onclick="confirmImport()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-600/20">Confirmar Importação</button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto max-h-96 overflow-y-auto border border-slate-800 rounded-xl">
+              <table class="w-full text-xs text-left">
+                <thead id="imp-preview-head" class="bg-slate-950 text-slate-400 uppercase sticky top-0"></thead>
+                <tbody id="imp-preview-body" class="divide-y divide-slate-800/60"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 5: REGRAS & DADOS                                     -->
+      <!-- ========================================================= -->
+      <section id="tab-settings" class="tab-section hidden space-y-6">
+        <div>
+          <h2 class="text-2xl font-bold text-white tracking-tight">Regras & Dados</h2>
+          <p class="text-sm text-slate-400 mt-0.5">Gerencie regras de categorização automática e backups locais.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Rules Manager -->
+          <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-semibold text-white">Regras de Categorização Automática</h3>
+                <p class="text-xs text-slate-400">Se a descrição contiver a palavra-chave, a categoria será aplicada automaticamente.</p>
+              </div>
+              <button onclick="applyAllRulesRetroactively()" class="px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-medium transition">
+                Aplicar em todos os gastos
+              </button>
+            </div>
+
+            <!-- Add Rule Form -->
+            <form onsubmit="handleAddRule(event)" class="flex flex-col sm:flex-row gap-2">
+              <input id="new-rule-keyword" type="text" required placeholder="Palavra-chave (ex: IFOOD, UBER)" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
+              <select id="new-rule-category" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"></select>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">Adicionar</button>
+            </form>
+
+            <div class="overflow-x-auto max-h-80 overflow-y-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="text-xs text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
+                  <tr>
+                    <th class="py-2 pr-3">Palavra-chave</th>
+                    <th class="py-2 px-3">Categoria</th>
+                    <th class="py-2 pl-3 text-right">Remover</th>
+                  </tr>
+                </thead>
+                <tbody id="rules-table-body" class="divide-y divide-slate-800/60"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Backup & Danger Zone -->
+          <div class="space-y-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+              <h3 class="font-semibold text-white">Backup & Portabilidade</h3>
+              <p class="text-xs text-slate-400">Exporte todos os seus dados em JSON para salvar com segurança ou transferir para outro navegador.</p>
+              <div class="flex flex-col gap-2 pt-1">
+                <button onclick="exportBackupJSON()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                  Exportar Backup (.json)
+                </button>
+                <label class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition cursor-pointer">
+                  <i data-lucide="upload" class="w-4 h-4"></i>
+                  Importar Backup (.json)
+                  <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+              <h3 class="font-semibold text-white">Gerenciamento de Dados</h3>
+              <div class="flex flex-col gap-2 pt-1">
+                <button onclick="openConfirmModal('Restaurar dados de exemplo?', 'Seus dados atuais serão substituídos pelos dados fictícios de demonstração.', restoreSeedData)" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600/15 hover:bg-indigo-600/25 text-indigo-300 text-sm font-medium border border-indigo-500/30 transition">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                  Restaurar Dados de Exemplo
+                </button>
+                <button onclick="openConfirmModal('Limpar todos os dados?', 'Esta ação apagará todas as transações, investimentos e histórico salvos localmente.', clearAllData)" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-sm font-medium border border-rose-500/30 transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  Limpar Tudo
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: NOVO LANÇAMENTO (GASTOS)                           -->
+  <!-- ========================================================= -->
+  <div id="expense-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Novo Lançamento</h3>
+        <button onclick="closeExpenseModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="handleSaveExpense(event)" class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Tipo</label>
+            <select id="m-exp-type" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200">
+              <option value="expense">Despesa (-)</option>
+              <option value="income">Receita (+)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Data</label>
+            <input id="m-exp-date" type="date" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Descrição</label>
+          <input id="m-exp-desc" type="text" required placeholder="Ex: Supermercado, Salário..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Valor (R$)</label>
+            <input id="m-exp-amount" type="number" step="0.01" min="0.01" required placeholder="0,00" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Conta / Banco</label>
+            <input id="m-exp-account" type="text" value="Nubank" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Categoria</label>
+          <select id="m-exp-category" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200"></select>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeExpenseModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: NOVA OPERAÇÃO (INVESTIMENTOS)                      -->
+  <!-- ========================================================= -->
+  <div id="investment-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Nova Operação de Investimento</h3>
+        <button onclick="closeInvestmentModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="handleSaveInvestment(event)" class="space-y-3.5">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Tipo</label>
+            <select id="m-inv-type" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200">
+              <option value="COMPRA">Compra / Aplicação</option>
+              <option value="VENDA">Venda / Resgate</option>
+              <option value="DIVIDENDO">Dividendo / JCP</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Data</label>
+            <input id="m-inv-date" type="date" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Ticker / Ativo</label>
+            <input id="m-inv-ticker" type="text" required placeholder="Ex: ITUB4, HGLG11" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Classe</label>
+            <select id="m-inv-class" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200">
+              <option value="Ações">Ações</option>
+              <option value="FIIs">FIIs</option>
+              <option value="Renda Fixa">Renda Fixa</option>
+              <option value="ETFs/Exterior">ETFs/Exterior</option>
+              <option value="Caixa">Caixa</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Quantidade</label>
+            <input id="m-inv-qty" type="number" step="0.0001" min="0" value="1" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Preço Unit. / Valor (R$)</label>
+            <input id="m-inv-price" type="number" step="0.01" min="0.01" required placeholder="0,00" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Corretora</label>
+          <input id="m-inv-broker" type="text" value="BTG Pactual" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeInvestmentModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: CONFIRMAÇÃO GENÉRICA                               -->
+  <!-- ========================================================= -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <h3 id="confirm-title" class="text-lg font-bold text-white">Confirmar ação</h3>
+      <p id="confirm-message" class="text-sm text-slate-400"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">Cancelar</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION & CONSTANTS
+    // =========================================================================
+    const STORAGE_KEY = 'finpulse_data_v1';
+    const CATEGORIES = [
+      'Alimentação', 'Transporte', 'Moradia', 'Lazer', 'Saúde',
+      'Assinaturas', 'Compras', 'Educação', 'Salário/Receitas',
+      'Investimentos', 'Outros'
+    ];
+    const CHART_COLORS = [
+      '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4',
+      '#8b5cf6', '#f43f5e', '#14b8a6', '#eab308', '#3b82f6', '#64748b'
+    ];
+
+    // Configure PDF.js worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // Global App State
+    let state = {
+      transactions: [],
+      investments: [],
+      prices: {},
+      rules: [],
+      historySnapshots: [] // { month: 'YYYY-MM', twrPct: number, cdiPct: number, equity: number }
+    };
+
+    // UI State
+    let currentTab = 'overview';
+    let invLineMode = 'twr'; // 'twr' | 'equity'
+    let invAllocMode = 'class'; // 'class' | 'asset'
+    let importType = 'expenses'; // 'expenses' | 'investments'
+    let pendingImportItems = [];
+    let confirmCallback = null;
+    const charts = {};
+
+    // =========================================================================
+    // FORMATTERS & UTILITIES
+    // =========================================================================
+    function formatBRL(value) {
+      const num = Number(value) || 0;
+      return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatPct(value, showSign = true) {
+      const num = Number(value) || 0;
+      const sign = showSign && num > 0 ? '+' : '';
+      return `${sign}${num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    }
+
+    function formatDateBR(isoDate) {
+      if (!isoDate) return '-';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function formatMonthLabel(ym) {
+      const [y, m] = ym.split('-');
+      const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      return `${months[parseInt(m, 10) - 1] || m}/${y.slice(2)}`;
+    }
+
+    function generateId() {
+      return Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
+    }
+
+    function createHash(str) {
+      let hash = 0;
+      const clean = String(str).toLowerCase().trim();
+      for (let i = 0; i < clean.length; i++) {
+        hash = ((hash << 5) - hash) + clean.charCodeAt(i);
+        hash |= 0;
+      }
+      return 'h_' + Math.abs(hash).toString(36);
+    }
+
+    function parseBrazilianNumber(raw) {
+      if (typeof raw === 'number') return raw;
+      if (!raw) return NaN;
+      let str = String(raw).replace(/R\$/gi, '').replace(/\s+/g, '').trim();
+      // Handle parentheses as negative: (100,00) -> -100,00
+      if (str.startsWith('(') && str.endsWith(')')) {
+        str = '-' + str.slice(1, -1);
+      }
+      // If both dot and comma exist, determine decimal separator by last occurrence
+      if (str.includes('.') && str.includes(',')) {
+        if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
+          str = str.replace(/\./g, '').replace(',', '.');
+        } else {
+          str = str.replace(/,/g, '');
+        }
+      } else if (str.includes(',')) {
+        str = str.replace(',', '.');
+      }
+      return parseFloat(str);
+    }
+
+    function parseFlexibleDate(raw) {
+      if (!raw) return null;
+      if (raw instanceof Date && !isNaN(raw)) {
+        return raw.toISOString().slice(0, 10);
+      }
+      const str = String(raw).trim();
+      // YYYY-MM-DD
+      let m = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      // DD/MM/YYYY or DD-MM-YYYY
+      m = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+      if (m) {
+        const year = m[3].length === 2 ? '20' + m[3] : m[3];
+        return `${year}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      }
+      // OFX YYYYMMDD
+      m = str.match(/^(\d{4})(\d{2})(\d{2})/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+      return null;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+        warning: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
+        info: 'bg-slate-900/95 border-indigo-500/40 text-slate-100'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto border rounded-xl px-4 py-3 text-sm shadow-xl backdrop-blur flex items-center justify-between gap-3 transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3800);
+    }
+
+    // =========================================================================
+    // DEFAULT SEED DATA (BRAZILIAN MARKET)
+    // =========================================================================
+    function getDefaultRules() {
+      return [
+        { id: generateId(), keyword: 'IFOOD', category: 'Alimentação' },
+        { id: generateId(), keyword: 'SUPERMERCADO', category: 'Alimentação' },
+        { id: generateId(), keyword: 'MERCADO', category: 'Alimentação' },
+        { id: generateId(), keyword: 'RESTAURANTE', category: 'Alimentação' },
+        { id: generateId(), keyword: 'PADARIA', category: 'Alimentação' },
+        { id: generateId(), keyword: 'UBER', category: 'Transporte' },
+        { id: generateId(), keyword: '99APP', category: 'Transporte' },
+        { id: generateId(), keyword: 'POSTO', category: 'Transporte' },
+        { id: generateId(), keyword: 'SHELL', category: 'Transporte' },
+        { id: generateId(), keyword: 'ALUGUEL', category: 'Moradia' },
+        { id: generateId(), keyword: 'CONDOMINIO', category: 'Moradia' },
+        { id: generateId(), keyword: 'ENEL', category: 'Moradia' },
+        { id: generateId(), keyword: 'SPOTIFY', category: 'Assinaturas' },
+        { id: generateId(), keyword: 'NETFLIX', category: 'Assinaturas' },
+        { id: generateId(), keyword: 'DROGASIL', category: 'Saúde' },
+        { id: generateId(), keyword: 'ACADEMIA', category: 'Saúde' },
+        { id: generateId(), keyword: 'SALARIO', category: 'Salário/Receitas' },
+        { id: generateId(), keyword: 'CINEMA', category: 'Lazer' },
+      ];
+    }
+
+    function categorizeDescription(desc, amount, rulesList = state.rules) {
+      const upper = String(desc || '').toUpperCase();
+      for (const r of rulesList) {
+        if (r.keyword && upper.includes(r.keyword.toUpperCase())) {
+          return r.category;
+        }
+      }
+      if (amount > 0) return 'Salário/Receitas';
+      return 'Outros';
+    }
+
+    function createSeedData() {
+      const rules = getDefaultRules();
+      const rawTx = [
+        // Month 1 (2026-10)
+        { date: '2026-10-05', description: 'SALARIO MENSAL EMPRESA', amount: 11500.00, account: 'Itaú' },
+        { date: '2026-10-06', description: 'ALUGUEL APTO JARDINS', amount: -3200.00, account: 'Itaú' },
+        { date: '2026-10-07', description: 'CONDOMINIO RESIDENCIAL', amount: -780.00, account: 'Itaú' },
+        { date: '2026-10-09', description: 'SUPERMERCADO PAO DE ACUCAR', amount: -845.30, account: 'Nubank' },
+        { date: '2026-10-12', description: 'IFOOD *RESTAURANTE JAPONES', amount: -168.90, account: 'Nubank' },
+        { date: '2026-10-14', description: 'UBER *VIAGEM CENTRO', amount: -64.50, account: 'Nubank' },
+        { date: '2026-10-16', description: 'SPOTIFY PREMIUM', amount: -21.90, account: 'Nubank' },
+        { date: '2026-10-18', description: 'NETFLIX.COM', amount: -55.90, account: 'Nubank' },
+        { date: '2026-10-21', description: 'DROGASIL FARMACIA', amount: -142.40, account: 'Nubank' },
+        { date: '2026-10-24', description: 'POSTO SHELL COMBUSTIVEL', amount: -290.00, account: 'Nubank' },
+        { date: '2026-10-28', description: 'ACADEMIA SMARTFIT', amount: -139.90, account: 'Nubank' },
+        // Month 2 (2026-11)
+        { date: '2026-11-05', description: 'SALARIO MENSAL EMPRESA', amount: 11500.00, account: 'Itaú' },
+        { date: '2026-11-06', description: 'ALUGUEL APTO JARDINS', amount: -3200.00, account: 'Itaú' },
+        { date: '2026-11-07', description: 'CONDOMINIO RESIDENCIAL', amount: -780.00, account: 'Itaú' },
+        { date: '2026-11-10', description: 'SUPERMERCADO ST MARCHE', amount: -920.50, account: 'Nubank' },
+        { date: '2026-11-12', description: 'IFOOD *HAMBURGUERIA', amount: -112.00, account: 'Nubank' },
+        { date: '2026-11-15', description: 'CINEMA CINEMARK SHOPPING', amount: -135.00, account: 'Nubank' },
+        { date: '2026-11-16', description: 'SPOTIFY PREMIUM', amount: -21.90, account: 'Nubank' },
+        { date: '2026-11-18', description: 'NETFLIX.COM', amount: -55.90, account: 'Nubank' },
+        { date: '2026-11-20', description: 'UBER *AEROPORTO', amount: -98.40, account: 'Nubank' },
+        { date: '2026-11-25', description: 'RESTAURANTE OUTBACK', amount: -285.00, account: 'Nubank' },
+        { date: '2026-11-28', description: 'ACADEMIA SMARTFIT', amount: -139.90, account: 'Nubank' },
+        // Month 3 (2026-12)
+        { date: '2026-12-05', description: 'SALARIO MENSAL EMPRESA', amount: 11500.00, account: 'Itaú' },
+        { date: '2026-12-05', description: 'DECIMO TERCEIRO SALARIO', amount: 5200.00, account: 'Itaú' },
+        { date: '2026-12-06', description: 'ALUGUEL APTO JARDINS', amount: -3200.00, account: 'Itaú' },
+        { date: '2026-12-07', description: 'CONDOMINIO RESIDENCIAL', amount: -795.00, account: 'Itaú' },
+        { date: '2026-12-10', description: 'SUPERMERCADO PAO DE ACUCAR', amount: -1120.40, account: 'Nubank' },
+        { date: '2026-12-14', description: 'IFOOD *PIZZARIA ARTESANAL', amount: -154.00, account: 'Nubank' },
+        { date: '2026-12-16', description: 'SPOTIFY PREMIUM', amount: -21.90, account: 'Nubank' },
+        { date: '2026-12-18', description: 'POSTO SHELL COMBUSTIVEL', amount: -310.00, account: 'Nubank' },
+        { date: '2026-12-19', description: 'DROGASIL FARMACIA', amount: -96.80, account: 'Nubank' },
+        { date: '2026-12-20', description: 'RESTAURANTE CONFRATERNIZACAO', amount: -340.00, account: 'Nubank' },
+      ];
+
+      const transactions = rawTx.map(t => ({
+        id: generateId(),
+        hash: createHash(`${t.date}|${t.description}|${t.amount}`),
+        date: t.date,
+        description: t.description,
+        amount: t.amount,
+        account: t.account,
+        category: categorizeDescription(t.description, t.amount, rules)
+      }));
+
+      const investments = [
+        { id: generateId(), date: '2026-06-10', ticker: 'ITUB4', assetClass: 'Ações', type: 'COMPRA', quantity: 300, unitPrice: 31.20, total: 9360.00, broker: 'BTG Pactual' },
+        { id: generateId(), date: '2026-06-15', ticker: 'VALE3', assetClass: 'Ações', type: 'COMPRA', quantity: 150, unitPrice: 60.50, total: 9075.00, broker: 'BTG Pactual' },
+        { id: generateId(), date: '2026-07-08', ticker: 'PETR4', assetClass: 'Ações', type: 'COMPRA', quantity: 250, unitPrice: 35.80, total: 8950.00, broker: 'BTG Pactual' },
+        { id: generateId(), date: '2026-07-12', ticker: 'HGLG11', assetClass: 'FIIs', type: 'COMPRA', quantity: 60, unitPrice: 158.00, total: 9480.00, broker: 'XP' },
+        { id: generateId(), date: '2026-08-05', ticker: 'XPML11', assetClass: 'FIIs', type: 'COMPRA', quantity: 80, unitPrice: 108.50, total: 8680.00, broker: 'XP' },
+        { id: generateId(), date: '2026-08-20', ticker: 'TESOURO SELIC 2029', assetClass: 'Renda Fixa', type: 'COMPRA', quantity: 1, unitPrice: 22000.00, total: 22000.00, broker: 'BTG Pactual' },
+        { id: generateId(), date: '2026-09-10', ticker: 'CDB 110% CDI', assetClass: 'Renda Fixa', type: 'COMPRA', quantity: 1, unitPrice: 15000.00, total: 15000.00, broker: 'Nubank' },
+        { id: generateId(), date: '2026-09-18', ticker: 'IVVB11', assetClass: 'ETFs/Exterior', type: 'COMPRA', quantity: 25, unitPrice: 312.00, total: 7800.00, broker: 'BTG Pactual' },
+        // Dividends
+        { id: generateId(), date: '2026-10-15', ticker: 'HGLG11', assetClass: 'FIIs', type: 'DIVIDENDO', quantity: 60, unitPrice: 1.10, total: 66.00, broker: 'XP' },
+        { id: generateId(), date: '2026-10-25', ticker: 'XPML11', assetClass: 'FIIs', type: 'DIVIDENDO', quantity: 80, unitPrice: 0.92, total: 73.60, broker: 'XP' },
+        { id: generateId(), date: '2026-11-15', ticker: 'HGLG11', assetClass: 'FIIs', type: 'DIVIDENDO', quantity: 60, unitPrice: 1.10, total: 66.00, broker: 'XP' },
+        { id: generateId(), date: '2026-11-21', ticker: 'PETR4', assetClass: 'Ações', type: 'DIVIDENDO', quantity: 250, unitPrice: 1.45, total: 362.50, broker: 'BTG Pactual' },
+        { id: generateId(), date: '2026-12-01', ticker: 'ITUB4', assetClass: 'Ações', type: 'DIVIDENDO', quantity: 300, unitPrice: 0.85, total: 255.00, broker: 'BTG Pactual' },
+        { id: generateId(), date: '2026-12-15', ticker: 'HGLG11', assetClass: 'FIIs', type: 'DIVIDENDO', quantity: 60, unitPrice: 1.10, total: 66.00, broker: 'XP' },
+      ].map(op => ({ ...op, hash: createHash(`${op.date}|${op.ticker}|${op.type}|${op.total}`) }));
+
+      const prices = {
+        'ITUB4': 35.40,
+        'VALE3': 64.20,
+        'PETR4': 39.10,
+        'HGLG11': 162.50,
+        'XPML11': 113.80,
+        'TESOURO SELIC 2029': 23450.00,
+        'CDB 110% CDI': 15820.00,
+        'IVVB11': 348.00
+      };
+
+      const historySnapshots = [
+        { month: '2026-07', twrPct: 1.45, cdiPct: 0.91, equity: 38200 },
+        { month: '2026-08', twrPct: 3.12, cdiPct: 1.84, equity: 69400 },
+        { month: '2026-09', twrPct: 4.88, cdiPct: 2.75, equity: 93800 },
+        { month: '2026-10', twrPct: 6.40, cdiPct: 3.69, equity: 95600 },
+        { month: '2026-11', twrPct: 8.15, cdiPct: 4.62, equity: 97400 },
+      ];
+
+      return { transactions, investments, prices, rules, historySnapshots };
+    }
+
+    // =========================================================================
+    // PERSISTENCE
+    // =========================================================================
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          state = JSON.parse(saved);
+          if (!state.rules) state.rules = getDefaultRules();
+          if (!state.historySnapshots) state.historySnapshots = [];
+          return;
+        }
+      } catch (e) {
+        console.error('Erro ao carregar localStorage:', e);
+      }
+      state = createSeedData();
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Erro ao salvar localStorage:', e);
+        showToast('Erro ao salvar dados localmente.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // FINANCIAL CALCULATIONS (PORTFOLIO & TWR)
+    // =========================================================================
+    function computePortfolio() {
+      const map = {};
+      // Sort chronologically for accurate average price calculation
+      const sorted = [...state.investments].sort((a, b) => a.date.localeCompare(b.date));
+
+      for (const op of sorted) {
+        const ticker = op.ticker.toUpperCase();
+        if (!map[ticker]) {
+          map[ticker] = {
+            ticker,
+            assetClass: op.assetClass || 'Ações',
+            quantity: 0,
+            avgPrice: 0,
+            totalInvested: 0,
+            dividends: 0,
+            realizedPnL: 0
+          };
+        }
+        const item = map[ticker];
+        if (op.type === 'COMPRA') {
+          const newCost = item.totalInvested + (op.quantity * op.unitPrice);
+          const newQty = item.quantity + op.quantity;
+          item.quantity = newQty;
+          item.totalInvested = newCost;
+          item.avgPrice = newQty > 0 ? newCost / newQty : 0;
+        } else if (op.type === 'VENDA') {
+          const sellQty = Math.min(op.quantity, item.quantity);
+          item.realizedPnL += sellQty * (op.unitPrice - item.avgPrice);
+          item.quantity -= sellQty;
+          item.totalInvested = item.quantity * item.avgPrice;
+        } else if (op.type === 'DIVIDENDO') {
+          item.dividends += op.total;
+        }
+      }
+
+      const positions = Object.values(map).filter(p => p.quantity > 0.00001 || p.dividends > 0);
+      let grandTotalValue = 0;
+      let grandTotalInvested = 0;
+      let grandTotalDividends = 0;
+
+      for (const p of positions) {
+        const currentPrice = state.prices[p.ticker] !== undefined ? Number(state.prices[p.ticker]) : p.avgPrice;
+        p.currentPrice = currentPrice;
+        p.currentValue = p.quantity * currentPrice;
+        p.capitalGain = p.currentValue - p.totalInvested;
+        p.totalResult = p.capitalGain + p.dividends;
+        p.returnPctNoDiv = p.totalInvested > 0 ? (p.capitalGain / p.totalInvested) * 100 : 0;
+        p.returnPctWithDiv = p.totalInvested > 0 ? (p.totalResult / p.totalInvested) * 100 : 0;
+
+        grandTotalValue += p.currentValue;
+        grandTotalInvested += p.totalInvested;
+        grandTotalDividends += p.dividends;
+      }
+
+      for (const p of positions) {
+        p.weight = grandTotalValue > 0 ? (p.currentValue / grandTotalValue) * 100 : 0;
+      }
+
+      positions.sort((a, b) => b.currentValue - a.currentValue);
+
+      const grandTotalResult = (grandTotalValue - grandTotalInvested) + grandTotalDividends;
+      const grandTotalReturnPct = grandTotalInvested > 0 ? (grandTotalResult / grandTotalInvested) * 100 : 0;
+
+      return {
+        positions,
+        totalValue: grandTotalValue,
+        totalInvested: grandTotalInvested,
+        totalDividends: grandTotalDividends,
+        totalResult: grandTotalResult,
+        totalReturnPct: grandTotalReturnPct
+      };
+    }
+
+    // =========================================================================
+    // NAVIGATION
+    // =========================================================================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      const activeSec = document.getElementById(`tab-${tabName}`);
+      if (activeSec) activeSec.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isTarget = btn.dataset.tab === tabName;
+        btn.className = `nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+          isTarget
+            ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20'
+            : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-100'
+        }`;
+      });
+
+      // Close mobile sidebar
+      closeMobileSidebar();
+
+      // Render active tab
+      if (tabName === 'overview') renderOverview();
+      if (tabName === 'expenses') { populateExpenseFilters(); renderExpenses(); }
+      if (tabName === 'investments') renderInvestments();
+      if (tabName === 'settings') renderSettings();
+
+      lucide.createIcons();
+    }
+
+    function openMobileSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebar-overlay').classList.remove('hidden');
+    }
+
+    function closeMobileSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-overlay').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // RENDER: TAB 1 (OVERVIEW)
+    // =========================================================================
+    function renderOverview() {
+      const portfolio = computePortfolio();
+      const totalCashBalance = state.transactions.reduce((acc, t) => acc + t.amount, 0);
+      const netWorth = portfolio.totalValue + Math.max(0, totalCashBalance);
+
+      // Last month cashflow
+      const months = [...new Set(state.transactions.map(t => t.date.slice(0, 7)))].sort();
+      const lastMonth = months[months.length - 1];
+      const lastMonthTx = state.transactions.filter(t => t.date.slice(0, 7) === lastMonth);
+      const mIncome = lastMonthTx.filter(t => t.amount > 0).reduce((a, b) => a + b.amount, 0);
+      const mExpense = Math.abs(lastMonthTx.filter(t => t.amount < 0).reduce((a, b) => a + b.amount, 0));
+      const mBalance = mIncome - mExpense;
+      const mSavings = mIncome > 0 ? (mBalance / mIncome) * 100 : 0;
+
+      document.getElementById('ov-net-worth').textContent = formatBRL(netWorth);
+      document.getElementById('ov-portfolio').textContent = formatBRL(portfolio.totalValue);
+      const portSub = document.getElementById('ov-portfolio-sub');
+      portSub.textContent = `${formatPct(portfolio.totalReturnPct)} acumulado`;
+      portSub.className = `text-xs mt-1.5 font-medium ${portfolio.totalReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      const balEl = document.getElementById('ov-month-balance');
+      balEl.textContent = formatBRL(mBalance);
+      balEl.className = `text-2xl font-bold ${mBalance >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('ov-month-sub').textContent = lastMonth
+        ? `${formatMonthLabel(lastMonth)} • Poupança: ${mSavings.toFixed(1)}%`
+        : 'Sem lançamentos';
+
+      document.getElementById('ov-dividends').textContent = formatBRL(portfolio.totalDividends);
+
+      // Insights
+      const insightsEl = document.getElementById('ov-insights');
+      const insights = [];
+      if (mSavings >= 20) {
+        insights.push({ icon: 'check-circle-2', color: 'text-emerald-400', text: `Excelente! Sua taxa de poupança em ${formatMonthLabel(lastMonth)} foi de ${mSavings.toFixed(1)}%.` });
+      } else if (lastMonth) {
+        insights.push({ icon: 'alert-triangle', color: 'text-amber-400', text: `Atenção: sua taxa de poupança em ${formatMonthLabel(lastMonth)} ficou em ${mSavings.toFixed(1)}%.` });
+      }
+      if (portfolio.positions.length > 0) {
+        const top = portfolio.positions[0];
+        insights.push({ icon: 'pie-chart', color: 'text-indigo-400', text: `Maior posição atual: ${top.ticker} representando ${top.weight.toFixed(1)}% da carteira.` });
+      }
+      const uncategorized = state.transactions.filter(t => t.category === 'Outros').length;
+      if (uncategorized > 0) {
+        insights.push({ icon: 'tag', color: 'text-sky-400', text: `Você possui ${uncategorized} lançamento(s) em "Outros" que podem ganhar regras automáticas.` });
+      } else {
+        insights.push({ icon: 'sparkles', color: 'text-emerald-400', text: `Todas as suas movimentações estão categorizadas corretamente.` });
+      }
+
+      insightsEl.innerHTML = insights.map(i => `
+        <div class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800/80">
+          <i data-lucide="${i.icon}" class="w-4 h-4 ${i.color} shrink-0 mt-0.5"></i>
+          <p class="text-xs text-slate-300 leading-relaxed">${i.text}</p>
+        </div>
+      `).join('');
+
+      // Recent transactions
+      const recent = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+      document.getElementById('ov-recent-tx').innerHTML = recent.length
+        ? recent.map(t => `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-2.5 pr-3 text-slate-400 whitespace-nowrap">${formatDateBR(t.date)}</td>
+            <td class="py-2.5 px-3 text-slate-200 font-medium truncate max-w-[200px]">${t.description}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-xs">${t.category}</span></td>
+            <td class="py-2.5 pl-3 text-right font-semibold whitespace-nowrap ${t.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatBRL(t.amount)}</td>
+          </tr>
+        `).join('')
+        : `<tr><td colspan="4" class="py-6 text-center text-slate-500 text-xs">Nenhuma movimentação cadastrada.</td></tr>`;
+
+      // Overview Cashflow Chart
+      renderMonthlyBarChart('ov-cashflow-chart', state.transactions);
+
+      // Overview Allocation Chart
+      const byClass = {};
+      portfolio.positions.forEach(p => {
+        byClass[p.assetClass] = (byClass[p.assetClass] || 0) + p.currentValue;
+      });
+      renderDonutChart('ov-allocation-chart', Object.keys(byClass), Object.values(byClass));
+    }
+
+    // =========================================================================
+    // RENDER: TAB 2 (EXPENSES)
+    // =========================================================================
+    function populateExpenseFilters() {
+      const monthSel = document.getElementById('filter-month');
+      const catSel = document.getElementById('filter-category');
+      const accSel = document.getElementById('filter-account');
+
+      const prevMonth = monthSel.value;
+      const prevCat = catSel.value;
+      const prevAcc = accSel.value;
+
+      const months = [...new Set(state.transactions.map(t => t.date.slice(0, 7)))].sort().reverse();
+      monthSel.innerHTML = `<option value="ALL">Todos os meses</option>` + months.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
+      if (months.includes(prevMonth)) monthSel.value = prevMonth;
+
+      catSel.innerHTML = `<option value="ALL">Todas as categorias</option>` + CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+      if (CATEGORIES.includes(prevCat)) catSel.value = prevCat;
+
+      const accounts = [...new Set(state.transactions.map(t => t.account).filter(Boolean))].sort();
+      accSel.innerHTML = `<option value="ALL">Todas as contas</option>` + accounts.map(a => `<option value="${a}">${a}</option>`).join('');
+      if (accounts.includes(prevAcc)) accSel.value = prevAcc;
+    }
+
+    function renderExpenses() {
+      const fMonth = document.getElementById('filter-month').value;
+      const fCat = document.getElementById('filter-category').value;
+      const fAcc = document.getElementById('filter-account').value;
+      const fSearch = document.getElementById('filter-search').value.toLowerCase().trim();
+
+      const filtered = state.transactions.filter(t => {
+        if (fMonth !== 'ALL' && t.date.slice(0, 7) !== fMonth) return false;
+        if (fCat !== 'ALL' && t.category !== fCat) return false;
+        if (fAcc !== 'ALL' && t.account !== fAcc) return false;
+        if (fSearch && !t.description.toLowerCase().includes(fSearch)) return false;
+        return true;
+      }).sort((a, b) => b.date.localeCompare(a.date));
+
+      const income = filtered.filter(t => t.amount > 0).reduce((a, b) => a + b.amount, 0);
+      const expense = Math.abs(filtered.filter(t => t.amount < 0).reduce((a, b) => a + b.amount, 0));
+      const balance = income - expense;
+      const savings = income > 0 ? (balance / income) * 100 : 0;
+
+      document.getElementById('exp-kpi-income').textContent = formatBRL(income);
+      document.getElementById('exp-kpi-expense').textContent = formatBRL(expense);
+      const balEl = document.getElementById('exp-kpi-balance');
+      balEl.textContent = formatBRL(balance);
+      balEl.className = `text-2xl font-bold mt-1 ${balance >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('exp-kpi-savings').textContent = `${savings.toFixed(1)}%`;
+
+      // Donut Chart: Expenses by Category
+      const byCat = {};
+      filtered.filter(t => t.amount < 0).forEach(t => {
+        byCat[t.category] = (byCat[t.category] || 0) + Math.abs(t.amount);
+      });
+      renderDonutChart('exp-category-chart', Object.keys(byCat), Object.values(byCat));
+
+      // Monthly Bar Chart
+      renderMonthlyBarChart('exp-monthly-chart', state.transactions);
+
+      // Table
+      const tbody = document.getElementById('exp-table-body');
+      const empty = document.getElementById('exp-empty-state');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+      } else {
+        empty.classList.add('hidden');
+        tbody.innerHTML = filtered.map(t => `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-2.5 pr-3 text-slate-400 whitespace-nowrap">${formatDateBR(t.date)}</td>
+            <td class="py-2.5 px-3 text-slate-200 font-medium">${t.description}</td>
+            <td class="py-2.5 px-3 text-slate-400 text-xs">${t.account || '-'}</td>
+            <td class="py-2.5 px-3">
+              <div class="flex items-center gap-1.5">
+                <select onchange="updateTransactionCategory('${t.id}', this.value)" class="bg-slate-950 border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                  ${CATEGORIES.map(c => `<option value="${c}" ${t.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+                <button onclick="saveRuleFromTransaction('${t.id}')" title="Salvar regra automática para esta descrição" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-400 hover:bg-indigo-500/10 transition">
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </td>
+            <td class="py-2.5 px-3 text-right font-semibold whitespace-nowrap ${t.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatBRL(t.amount)}</td>
+            <td class="py-2.5 pl-3 text-right">
+              <button onclick="deleteTransaction('${t.id}')" title="Excluir lançamento" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function updateTransactionCategory(id, newCat) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (tx) {
+        tx.category = newCat;
+        saveState();
+        renderExpenses();
+        showToast(`Categoria atualizada para "${newCat}".`, 'success');
+      }
+    }
+
+    function saveRuleFromTransaction(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      // Extract clean keyword (first meaningful word)
+      const keyword = tx.description.split(/[\s*-]+/).find(w => w.length >= 3) || tx.description;
+      const upper = keyword.toUpperCase();
+      const existing = state.rules.find(r => r.keyword.toUpperCase() === upper);
+      if (existing) {
+        existing.category = tx.category;
+      } else {
+        state.rules.push({ id: generateId(), keyword: upper, category: tx.category });
+      }
+      // Apply retroactively
+      let updatedCount = 0;
+      state.transactions.forEach(t => {
+        if (t.description.toUpperCase().includes(upper)) {
+          t.category = tx.category;
+          updatedCount++;
+        }
+      });
+      saveState();
+      renderExpenses();
+      showToast(`Regra "${upper}" → ${tx.category} salva e aplicada em ${updatedCount} lançamento(s).`, 'success');
+    }
+
+    function deleteTransaction(id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveState();
+      populateExpenseFilters();
+      renderExpenses();
+      showToast('Lançamento excluído.', 'info');
+    }
+
+    // =========================================================================
+    // RENDER: TAB 3 (INVESTMENTS)
+    // =========================================================================
+    function renderInvestments() {
+      const portfolio = computePortfolio();
+
+      document.getElementById('inv-kpi-total').textContent = formatBRL(portfolio.totalValue);
+      document.getElementById('inv-kpi-invested').textContent = formatBRL(portfolio.totalInvested);
+      const resEl = document.getElementById('inv-kpi-result');
+      const resPctEl = document.getElementById('inv-kpi-result-pct');
+      resEl.textContent = formatBRL(portfolio.totalResult);
+      resEl.className = `text-2xl font-bold mt-1 ${portfolio.totalResult >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      resPctEl.textContent = formatPct(portfolio.totalReturnPct);
+      resPctEl.className = `text-xs font-medium mt-0.5 ${portfolio.totalReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('inv-kpi-dividends').textContent = formatBRL(portfolio.totalDividends);
+
+      // Evolution Chart (TWR vs CDI or Equity)
+      renderInvestmentEvolutionChart(portfolio);
+
+      // Allocation Chart
+      if (invAllocMode === 'class') {
+        const byClass = {};
+        portfolio.positions.forEach(p => {
+          byClass[p.assetClass] = (byClass[p.assetClass] || 0) + p.currentValue;
+        });
+        renderDonutChart('inv-allocation-chart', Object.keys(byClass), Object.values(byClass));
+      } else {
+        renderDonutChart(
+          'inv-allocation-chart',
+          portfolio.positions.map(p => p.ticker),
+          portfolio.positions.map(p => p.currentValue)
+        );
+      }
+
+      // Portfolio Table
+      const tbody = document.getElementById('inv-portfolio-body');
+      tbody.innerHTML = portfolio.positions.length
+        ? portfolio.positions.map(p => `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-3 pr-3 font-bold text-white whitespace-nowrap">${p.ticker}</td>
+            <td class="py-3 px-2"><span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-xs">${p.assetClass}</span></td>
+            <td class="py-3 px-2 text-right text-slate-300">${p.quantity.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}</td>
+            <td class="py-3 px-2 text-right text-slate-400">${formatBRL(p.avgPrice)}</td>
+            <td class="py-3 px-2 text-right">
+              <input type="number" step="0.01" value="${p.currentPrice.toFixed(2)}" onchange="updateAssetPrice('${p.ticker}', this.value)" class="w-24 text-right bg-slate-950 border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-indigo-500" />
+            </td>
+            <td class="py-3 px-2 text-right font-semibold text-white whitespace-nowrap">${formatBRL(p.currentValue)}</td>
+            <td class="py-3 px-2 text-right text-slate-400">${p.weight.toFixed(1)}%</td>
+            <td class="py-3 px-2 text-right text-amber-400 whitespace-nowrap">${formatBRL(p.dividends)}</td>
+            <td class="py-3 px-2 text-right font-semibold whitespace-nowrap ${p.totalResult >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatBRL(p.totalResult)}</td>
+            <td class="py-3 pl-2 text-right whitespace-nowrap">
+              <div class="font-semibold ${p.returnPctWithDiv >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatPct(p.returnPctWithDiv)}</div>
+              <div class="text-[10px] text-slate-500">s/ prov: ${formatPct(p.returnPctNoDiv)}</div>
+            </td>
+          </tr>
+        `).join('')
+        : `<tr><td colspan="10" class="py-8 text-center text-slate-500">Nenhum ativo na carteira.</td></tr>`;
+
+      // Operations History Table
+      const ops = [...state.investments].sort((a, b) => b.date.localeCompare(a.date));
+      const opsBody = document.getElementById('inv-ops-body');
+      opsBody.innerHTML = ops.length
+        ? ops.map(op => {
+          const badge = op.type === 'COMPRA'
+            ? 'bg-emerald-500/10 text-emerald-400'
+            : op.type === 'VENDA'
+              ? 'bg-rose-500/10 text-rose-400'
+              : 'bg-amber-500/10 text-amber-400';
+          return `
+            <tr class="hover:bg-slate-800/40 transition">
+              <td class="py-2.5 pr-3 text-slate-400 whitespace-nowrap">${formatDateBR(op.date)}</td>
+              <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-md text-xs font-medium ${badge}">${op.type}</span></td>
+              <td class="py-2.5 px-3 font-semibold text-white">${op.ticker}</td>
+              <td class="py-2.5 px-3 text-slate-400 text-xs">${op.assetClass}</td>
+              <td class="py-2.5 px-3 text-right text-slate-300">${op.quantity}</td>
+              <td class="py-2.5 px-3 text-right text-slate-400">${formatBRL(op.unitPrice)}</td>
+              <td class="py-2.5 px-3 text-right font-medium text-slate-200">${formatBRL(op.total)}</td>
+              <td class="py-2.5 pl-3 text-right">
+                <button onclick="deleteInvestmentOp('${op.id}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('')
+        : `<tr><td colspan="8" class="py-6 text-center text-slate-500">Nenhuma operação registrada.</td></tr>`;
+
+      lucide.createIcons();
+    }
+
+    function updateAssetPrice(ticker, newVal) {
+      const parsed = parseFloat(newVal);
+      if (!isNaN(parsed) && parsed >= 0) {
+        state.prices[ticker] = parsed;
+        saveState();
+        renderInvestments();
+        showToast(`Cotação de ${ticker} atualizada para ${formatBRL(parsed)}.`, 'success');
+      }
+    }
+
+    function deleteInvestmentOp(id) {
+      state.investments = state.investments.filter(op => op.id !== id);
+      saveState();
+      renderInvestments();
+      showToast('Operação removida.', 'info');
+    }
+
+    function setInvLineMode(mode) {
+      invLineMode = mode;
+      document.getElementById('btn-chart-twr').className = mode === 'twr'
+        ? 'px-3 py-1 rounded-lg bg-indigo-600 text-white font-medium transition'
+        : 'px-3 py-1 rounded-lg text-slate-400 hover:text-white transition';
+      document.getElementById('btn-chart-equity').className = mode === 'equity'
+        ? 'px-3 py-1 rounded-lg bg-indigo-600 text-white font-medium transition'
+        : 'px-3 py-1 rounded-lg text-slate-400 hover:text-white transition';
+      document.getElementById('inv-line-title').textContent = mode === 'twr'
+        ? 'Rentabilidade da Carteira (TWR) vs. CDI'
+        : 'Evolução Patrimonial (R$)';
+      renderInvestments();
+    }
+
+    function setInvAllocMode(mode) {
+      invAllocMode = mode;
+      document.getElementById('btn-alloc-class').className = mode === 'class'
+        ? 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium transition'
+        : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition';
+      document.getElementById('btn-alloc-asset').className = mode === 'asset'
+        ? 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium transition'
+        : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition';
+      renderInvestments();
+    }
+
+    async function fetchB3Quotes() {
+      const portfolio = computePortfolio();
+      const b3Tickers = portfolio.positions
+        .filter(p => ['Ações', 'FIIs', 'ETFs/Exterior'].includes(p.assetClass) && /^[A-Z]{4}\d{1,2}$/.test(p.ticker))
+        .map(p => p.ticker);
+
+      if (b3Tickers.length === 0) {
+        showToast('Nenhum ticker B3 encontrado para atualização automática.', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('btn-fetch-quotes');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+
+      let updated = 0;
+      const failed = [];
+
+      try {
+        const url = `https://brapi.dev/api/quote/${b3Tickers.join(',')}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('API indisponível ou limite atingido');
+        const data = await res.json();
+        const results = data.results || [];
+
+        for (const ticker of b3Tickers) {
+          const found = results.find(r => r.symbol === ticker);
+          if (found && found.regularMarketPrice) {
+            state.prices[ticker] = found.regularMarketPrice;
+            updated++;
+          } else {
+            failed.push(ticker);
+          }
+        }
+        saveState();
+        renderInvestments();
+
+        if (updated > 0) {
+          showToast(`${updated} cotação(ões) atualizada(s) via brapi.dev!`, 'success');
+        }
+        if (failed.length > 0) {
+          showToast(`Atualize manualmente: ${failed.join(', ')}`, 'warning');
+        }
+      } catch (err) {
+        showToast('Não foi possível consultar a brapi.dev agora. Você pode editar os preços diretamente na tabela.', 'warning');
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
+    }
+
+    // =========================================================================
+    // CHARTS (CHART.JS)
+    // =========================================================================
+    function destroyChart(id) {
+      if (charts[id]) {
+        charts[id].destroy();
+        delete charts[id];
+      }
+    }
+
+    function renderDonutChart(canvasId, labels, values) {
+      destroyChart(canvasId);
+      const ctx = document.getElementById(canvasId);
+      if (!ctx) return;
+
+      charts[canvasId] = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: labels.length ? labels : ['Sem dados'],
+          datasets: [{
+            data: values.length ? values : [1],
+            backgroundColor: values.length ? CHART_COLORS : ['#1e293b'],
+            borderWidth: 0,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 10, padding: 12 }
+            },
+            tooltip: {
+              callbacks: {
+                label: (c) => values.length ? ` ${c.label}: ${formatBRL(c.raw)}` : ' Sem dados'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderMonthlyBarChart(canvasId, transactions) {
+      destroyChart(canvasId);
+      const ctx = document.getElementById(canvasId);
+      if (!ctx) return;
+
+      const byMonth = {};
+      transactions.forEach(t => {
+        const ym = t.date.slice(0, 7);
+        if (!byMonth[ym]) byMonth[ym] = { inc: 0, exp: 0 };
+        if (t.amount >= 0) byMonth[ym].inc += t.amount;
+        else byMonth[ym].exp += Math.abs(t.amount);
+      });
+
+      const months = Object.keys(byMonth).sort().slice(-6);
+      charts[canvasId] = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: months.map(formatMonthLabel),
+          datasets: [
+            {
+              label: 'Receitas',
+              data: months.map(m => byMonth[m].inc),
+              backgroundColor: '#10b981',
+              borderRadius: 6
+            },
+            {
+              label: 'Despesas',
+              data: months.map(m => byMonth[m].exp),
+              backgroundColor: '#f43f5e',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#94a3b8', font: { size: 11 } } },
+            tooltip: {
+              callbacks: { label: (c) => ` ${c.dataset.label}: ${formatBRL(c.raw)}` }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+            y: {
+              grid: { color: 'rgba(148, 163, 184, 0.08)' },
+              ticks: { color: '#94a3b8', callback: v => 'R$ ' + (v / 1000).toFixed(0) + 'k' }
+            }
+          }
+        }
+      });
+    }
+
+    function renderInvestmentEvolutionChart(portfolio) {
+      const canvasId = 'inv-evolution-chart';
+      destroyChart(canvasId);
+      const ctx = document.getElementById(canvasId);
+      if (!ctx) return;
+
+      const snaps = [...state.historySnapshots];
+      const currentMonth = new Date().toISOString().slice(0, 7);
+      const lastCdi = snaps.length ? snaps[snaps.length - 1].cdiPct : 0;
+      snaps.push({
+        month: currentMonth,
+        twrPct: Number(portfolio.totalReturnPct.toFixed(2)),
+        cdiPct: Number((lastCdi + 0.94).toFixed(2)),
+        equity: portfolio.totalValue
+      });
+
+      const labels = snaps.map(s => formatMonthLabel(s.month));
+      const datasets = invLineMode === 'twr'
+        ? [
+          {
+            label: 'Carteira (TWR %)',
+            data: snaps.map(s => s.twrPct),
+            borderColor: '#6366f1',
+            backgroundColor: 'rgba(99, 102, 241, 0.15)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 3
+          },
+          {
+            label: 'CDI (%)',
+            data: snaps.map(s => s.cdiPct),
+            borderColor: '#10b981',
+            borderDash: [5, 5],
+            fill: false,
+            tension: 0.35,
+            pointRadius: 2
+          }
+        ]
+        : [
+          {
+            label: 'Patrimônio (R$)',
+            data: snaps.map(s => s.equity),
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 3
+          }
+        ];
+
+      charts[canvasId] = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#94a3b8', font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (c) => invLineMode === 'twr'
+                  ? ` ${c.dataset.label}: ${formatPct(c.raw)}`
+                  : ` ${c.dataset.label}: ${formatBRL(c.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+            y: {
+              grid: { color: 'rgba(148, 163, 184, 0.08)' },
+              ticks: {
+                color: '#94a3b8',
+                callback: v => invLineMode === 'twr' ? v + '%' : 'R$ ' + (v / 1000).toFixed(0) + 'k'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // TAB 4: STATEMENT IMPORTER (CSV, XLSX, OFX, PDF)
+    // =========================================================================
+    function setImportType(type) {
+      importType = type;
+      const expBtn = document.getElementById('imp-type-expenses');
+      const invBtn = document.getElementById('imp-type-investments');
+      const activeCls = 'bg-indigo-600/20 border-indigo-500 text-indigo-300';
+      const idleCls = 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200';
+      expBtn.className = `px-3 py-2.5 rounded-xl border text-sm font-medium transition flex items-center justify-center gap-2 ${type === 'expenses' ? activeCls : idleCls}`;
+      invBtn.className = `px-3 py-2.5 rounded-xl border text-sm font-medium transition flex items-center justify-center gap-2 ${type === 'investments' ? activeCls : idleCls}`;
+      cancelImport();
+    }
+
+    async function handleFileSelection(file) {
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const institution = document.getElementById('imp-institution').value.trim() || 'Importado';
+
+      try {
+        let parsedRows = [];
+        if (ext === 'csv') {
+          const text = await file.text();
+          parsedRows = parseCSV(text);
+        } else if (ext === 'xlsx' || ext === 'xls') {
+          const buf = await file.arrayBuffer();
+          parsedRows = parseXLSX(buf);
+        } else if (ext === 'ofx') {
+          const text = await file.text();
+          parsedRows = parseOFX(text);
+        } else if (ext === 'pdf') {
+          const buf = await file.arrayBuffer();
+          parsedRows = await parsePDF(buf);
+        } else {
+          showToast('Formato de arquivo não suportado.', 'error');
+          return;
+        }
+
+        if (parsedRows.length === 0) {
+          showToast('Nenhuma movimentação válida foi identificada neste arquivo.', 'warning');
+          return;
+        }
+
+        prepareImportPreview(file.name, parsedRows, institution);
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao ler o arquivo. Verifique se o formato está correto.', 'error');
+      }
+    }
+
+    function parseCSV(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) return [];
+      const sep = (lines[0].split(';').length > lines[0].split(',').length) ? ';' : ',';
+      const rows = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+        if (cols.length < 3) continue;
+        // Try to detect date, description, and amount columns
+        let date = null, amount = NaN, desc = '';
+        for (const c of cols) {
+          if (!date && parseFlexibleDate(c)) {
+            date = parseFlexibleDate(c);
+          } else if (isNaN(amount) && /^-?R?\$?\s*\(?[\d.,]+\)?$/.test(c) && /\d/.test(c)) {
+            amount = parseBrazilianNumber(c);
+          } else if (c.length > desc.length) {
+            desc = c;
+          }
+        }
+        if (date && !isNaN(amount) && desc) {
+          rows.push({ date, description: desc, amount });
+        }
+      }
+      return rows;
+    }
+
+    function parseXLSX(buffer) {
+      const wb = XLSX.read(buffer, { type: 'array' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false });
+      const rows = [];
+
+      for (let i = 1; i < json.length; i++) {
+        const cols = (json[i] || []).map(c => String(c || '').trim());
+        if (cols.length < 3) continue;
+        let date = null, amount = NaN, desc = '';
+        for (const c of cols) {
+          if (!date && parseFlexibleDate(c)) date = parseFlexibleDate(c);
+          else if (isNaN(amount) && /^-?R?\$?\s*\(?[\d.,]+\)?$/.test(c) && /\d/.test(c)) amount = parseBrazilianNumber(c);
+          else if (c.length > desc.length) desc = c;
+        }
+        if (date && !isNaN(amount) && desc) {
+          rows.push({ date, description: desc, amount });
+        }
+      }
+      return rows;
+    }
+
+    function parseOFX(text) {
+      const rows = [];
+      const blocks = text.split('<STMTTRN>');
+      for (let i = 1; i < blocks.length; i++) {
+        const b = blocks[i];
+        const dtMatch = b.match(/<DTPOSTED>(\d{8})/);
+        const amtMatch = b.match(/<TRNAMT>([-+]?[\d.,]+)/);
+        const memoMatch = b.match(/<(?:MEMO|NAME)>([^\r\n<]+)/);
+        if (dtMatch && amtMatch) {
+          const date = parseFlexibleDate(dtMatch[1]);
+          const amount = parseBrazilianNumber(amtMatch[1]);
+          const description = memoMatch ? memoMatch[1].trim() : 'Transação OFX';
+          if (date && !isNaN(amount)) {
+            rows.push({ date, description, amount });
+          }
+        }
+      }
+      return rows;
+    }
+
+    async function parsePDF(buffer) {
+      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      let fullText = '';
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        fullText += content.items.map(it => it.str).join(' ') + '\n';
+      }
+      // Regex to extract lines with Date (DD/MM/YYYY) ... Description ... Amount (1.234,56)
+      const regex = /(\d{2}\/\d{2}\/\d{4})\s+(.{3,60}?)\s+(-?\s*(?:R\$\s*)?\d{1,3}(?:\.\d{3})*,\d{2})/g;
+      const rows = [];
+      let match;
+      while ((match = regex.exec(fullText)) !== null) {
+        const date = parseFlexibleDate(match[1]);
+        const description = match[2].trim();
+        const amount = parseBrazilianNumber(match[3]);
+        if (date && !isNaN(amount)) {
+          rows.push({ date, description, amount });
+        }
+      }
+      return rows;
+    }
+
+    function prepareImportPreview(fileName, rows, institution) {
+      const existingHashes = new Set(
+        importType === 'expenses'
+          ? state.transactions.map(t => t.hash)
+          : state.investments.map(i => i.hash)
+      );
+
+      pendingImportItems = [];
+      let dupCount = 0;
+
+      for (const r of rows) {
+        if (importType === 'expenses') {
+          const hash = createHash(`${r.date}|${r.description}|${r.amount}`);
+          if (existingHashes.has(hash)) { dupCount++; continue; }
+          existingHashes.add(hash);
+          pendingImportItems.push({
+            id: generateId(),
+            hash,
+            date: r.date,
+            description: r.description,
+            amount: r.amount,
+            account: institution,
+            category: categorizeDescription(r.description, r.amount)
+          });
+        } else {
+          // Investment heuristic
+          const tickerMatch = r.description.toUpperCase().match(/\b([A-Z]{4}\d{1,2})\b/);
+          const ticker = tickerMatch ? tickerMatch[1] : r.description.slice(0, 14).toUpperCase();
+          const type = /DIV|JCP|REND/i.test(r.description) ? 'DIVIDENDO' : (r.amount < 0 ? 'COMPRA' : 'VENDA');
+          const total = Math.abs(r.amount);
+          const hash = createHash(`${r.date}|${ticker}|${type}|${total}`);
+          if (existingHashes.has(hash)) { dupCount++; continue; }
+          existingHashes.add(hash);
+          pendingImportItems.push({
+            id: generateId(),
+            hash,
+            date: r.date,
+            ticker,
+            assetClass: ticker.endsWith('11') ? 'FIIs' : (tickerMatch ? 'Ações' : 'Renda Fixa'),
+            type,
+            quantity: 1,
+            unitPrice: total,
+            total,
+            broker: institution
+          });
+        }
+      }
+
+      document.getElementById('imp-file-name').textContent = fileName;
+      document.getElementById('imp-new-count').textContent = `${pendingImportItems.length} novos`;
+      document.getElementById('imp-dup-count').textContent = `${dupCount} duplicados ignorados`;
+
+      const head = document.getElementById('imp-preview-head');
+      const body = document.getElementById('imp-preview-body');
+
+      if (importType === 'expenses') {
+        head.innerHTML = `<tr><th class="p-3">Data</th><th class="p-3">Descrição</th><th class="p-3">Categoria</th><th class="p-3 text-right">Valor</th></tr>`;
+        body.innerHTML = pendingImportItems.slice(0, 50).map(item => `
+          <tr>
+            <td class="p-3 text-slate-400">${formatDateBR(item.date)}</td>
+            <td class="p-3 text-slate-200">${item.description}</td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">${item.category}</span></td>
+            <td class="p-3 text-right font-semibold ${item.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatBRL(item.amount)}</td>
+          </tr>
+        `).join('');
+      } else {
+        head.innerHTML = `<tr><th class="p-3">Data</th><th class="p-3">Tipo</th><th class="p-3">Ativo</th><th class="p-3 text-right">Total</th></tr>`;
+        body.innerHTML = pendingImportItems.slice(0, 50).map(item => `
+          <tr>
+            <td class="p-3 text-slate-400">${formatDateBR(item.date)}</td>
+            <td class="p-3 text-indigo-300">${item.type}</td>
+            <td class="p-3 font-semibold text-white">${item.ticker}</td>
+            <td class="p-3 text-right font-semibold text-emerald-400">${formatBRL(item.total)}</td>
+          </tr>
+        `).join('');
+      }
+
+      document.getElementById('import-preview-area').classList.remove('hidden');
+    }
+
+    function confirmImport() {
+      if (pendingImportItems.length === 0) {
+        showToast('Nenhum item novo para importar.', 'warning');
+        return;
+      }
+      if (importType === 'expenses') {
+        state.transactions.push(...pendingImportItems);
+      } else {
+        state.investments.push(...pendingImportItems);
+      }
+      saveState();
+      const count = pendingImportItems.length;
+      cancelImport();
+      showToast(`${count} registro(s) importado(s) com sucesso!`, 'success');
+      switchTab(importType === 'expenses' ? 'expenses' : 'investments');
+    }
+
+    function cancelImport() {
+      pendingImportItems = [];
+      document.getElementById('import-preview-area').classList.add('hidden');
+      document.getElementById('file-input').value = '';
+    }
+
+    // =========================================================================
+    // TAB 5: SETTINGS & RULES
+    // =========================================================================
+    function renderSettings() {
+      const catSelect = document.getElementById('new-rule-category');
+      catSelect.innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+
+      const tbody = document.getElementById('rules-table-body');
+      tbody.innerHTML = state.rules.map(r => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2.5 pr-3 font-mono text-xs text-indigo-300">${r.keyword}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-xs">${r.category}</span></td>
+          <td class="py-2.5 pl-3 text-right">
+            <button onclick="deleteRule('${r.id}')" class="p-1 rounded text-slate-500 hover:text-rose-400">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function handleAddRule(e) {
+      e.preventDefault();
+      const kw = document.getElementById('new-rule-keyword').value.trim().toUpperCase();
+      const cat = document.getElementById('new-rule-category').value;
+      if (!kw) return;
+      state.rules.push({ id: generateId(), keyword: kw, category: cat });
+      saveState();
+      document.getElementById('new-rule-keyword').value = '';
+      renderSettings();
+      showToast(`Regra "${kw}" adicionada.`, 'success');
+    }
+
+    function deleteRule(id) {
+      state.rules = state.rules.filter(r => r.id !== id);
+      saveState();
+      renderSettings();
+    }
+
+    function applyAllRulesRetroactively() {
+      let count = 0;
+      state.transactions.forEach(t => {
+        const newCat = categorizeDescription(t.description, t.amount);
+        if (newCat !== t.category) {
+          t.category = newCat;
+          count++;
+        }
+      });
+      saveState();
+      showToast(`Regras aplicadas! ${count} lançamento(s) recategorizado(s).`, 'success');
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `finpulse-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado!', 'success');
+    }
+
+    function importBackupJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed.transactions || !parsed.investments) throw new Error('Invalid');
+          state = parsed;
+          saveState();
+          showToast('Backup restaurado com sucesso!', 'success');
+          switchTab('overview');
+        } catch {
+          showToast('Arquivo de backup inválido.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function restoreSeedData() {
+      state = createSeedData();
+      saveState();
+      showToast('Dados de exemplo restaurados!', 'success');
+      switchTab('overview');
+    }
+
+    function clearAllData() {
+      state = { transactions: [], investments: [], prices: {}, rules: getDefaultRules(), historySnapshots: [] };
+      saveState();
+      showToast('Todos os dados foram limpos.', 'info');
+      switchTab('overview');
+    }
+
+    // =========================================================================
+    // MODALS (EXPENSE, INVESTMENT, CONFIRM)
+    // =========================================================================
+    function openExpenseModal() {
+      document.getElementById('m-exp-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('m-exp-category').innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+      document.getElementById('expense-modal').classList.remove('hidden');
+      document.getElementById('expense-modal').classList.add('flex');
+    }
+
+    function closeExpenseModal() {
+      document.getElementById('expense-modal').classList.add('hidden');
+      document.getElementById('expense-modal').classList.remove('flex');
+    }
+
+    function handleSaveExpense(e) {
+      e.preventDefault();
+      const type = document.getElementById('m-exp-type').value;
+      const date = document.getElementById('m-exp-date').value;
+      const description = document.getElementById('m-exp-desc').value.trim();
+      const rawVal = parseFloat(document.getElementById('m-exp-amount').value);
+      const amount = type === 'expense' ? -Math.abs(rawVal) : Math.abs(rawVal);
+      const account = document.getElementById('m-exp-account').value.trim();
+      const category = document.getElementById('m-exp-category').value;
+
+      state.transactions.push({
+        id: generateId(),
+        hash: createHash(`${date}|${description}|${amount}|${Date.now()}`),
+        date, description, amount, account, category
+      });
+      saveState();
+      closeExpenseModal();
+      showToast('Lançamento adicionado!', 'success');
+      if (currentTab === 'expenses') { populateExpenseFilters(); renderExpenses(); }
+      else renderOverview();
+    }
+
+    function openInvestmentModal() {
+      document.getElementById('m-inv-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('investment-modal').classList.remove('hidden');
+      document.getElementById('investment-modal').classList.add('flex');
+    }
+
+    function closeInvestmentModal() {
+      document.getElementById('investment-modal').classList.add('hidden');
+      document.getElementById('investment-modal').classList.remove('flex');
+    }
+
+    function handleSaveInvestment(e) {
+      e.preventDefault();
+      const type = document.getElementById('m-inv-type').value;
+      const date = document.getElementById('m-inv-date').value;
+      const ticker = document.getElementById('m-inv-ticker').value.trim().toUpperCase();
+      const assetClass = document.getElementById('m-inv-class').value;
+      const quantity = parseFloat(document.getElementById('m-inv-qty').value);
+      const unitPrice = parseFloat(document.getElementById('m-inv-price').value);
+      const total = quantity * unitPrice;
+      const broker = document.getElementById('m-inv-broker').value.trim();
+
+      state.investments.push({
+        id: generateId(),
+        hash: createHash(`${date}|${ticker}|${type}|${total}|${Date.now()}`),
+        date, ticker, assetClass, type, quantity, unitPrice, total, broker
+      });
+      if (!state.prices[ticker] && type === 'COMPRA') {
+        state.prices[ticker] = unitPrice;
+      }
+      saveState();
+      closeInvestmentModal();
+      showToast(`Operação de ${ticker} registrada!`, 'success');
+      renderInvestments();
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+      document.getElementById('confirm-modal').classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      document.getElementById('confirm-modal').classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+
+      // Nav event listeners
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
+      document.getElementById('close-sidebar-btn').addEventListener('click', closeMobileSidebar);
+      document.getElementById('sidebar-overlay').addEventListener('click', closeMobileSidebar);
+
+      // Confirm modal OK
+      document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+        if (confirmCallback) confirmCallback();
+        closeConfirmModal();
+      });
+
+      // Dropzone listeners
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('file-input');
+      dropzone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => handleFileSelection(e.target.files[0]));
+      dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.classList.add('border-indigo-500', 'bg-indigo-500/5');
+      });
+      dropzone.addEventListener('dragleave', () => {
+        dropzone.classList.remove('border-indigo-500', 'bg-indigo-500/5');
+      });
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('border-indigo-500', 'bg-indigo-500/5');
+        if (e.dataTransfer.files.length) handleFileSelection(e.dataTransfer.files[0]);
+      });
+
+      // Initial render
+      switchTab('overview');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
