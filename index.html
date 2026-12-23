@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FinPulse — Controle de Gastos Pessoais</title>
+  <title>GGG Financials — Controle de Gastos Pessoais</title>
 
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -19,9 +19,49 @@
         extend: {
           fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
           colors: {
-            bgbase: '#0b0f19',
-            cardbg: '#111827',
-            cardborder: '#1f2937',
+            bgbase: '#040d09',
+            cardbg: '#081812',
+            cardborder: '#122b20',
+            rolex: '#006039',
+            indigo: {
+              50: '#e8f5ef',
+              100: '#c5e6d7',
+              200: '#92d1b5',
+              300: '#5ab88f',
+              400: '#2fa06e',
+              500: '#007a49',
+              600: '#006039',
+              700: '#004c2d',
+              800: '#003821',
+              900: '#002616',
+              950: '#00170d',
+            },
+            emerald: {
+              50: '#e8f5ef',
+              100: '#c5e6d7',
+              200: '#92d1b5',
+              300: '#5ab88f',
+              400: '#2fa06e',
+              500: '#007a49',
+              600: '#006039',
+              700: '#004c2d',
+              800: '#003821',
+              900: '#002616',
+              950: '#00170d',
+            },
+            slate: {
+              50: '#f2f7f4',
+              100: '#e1ece6',
+              200: '#c7dbd0',
+              300: '#a3bfb0',
+              400: '#8ea89a',
+              500: '#5d786a',
+              600: '#3f594c',
+              700: '#1c3b2d',
+              800: '#12291f',
+              900: '#081812',
+              950: '#040d09',
+            }
           }
         }
       }
@@ -40,13 +80,13 @@
   <style>
     body {
       font-family: 'Inter', sans-serif;
-      background-color: #0b0f19;
+      background-color: #040d09;
       color: #f1f5f9;
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0b0f19; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    ::-webkit-scrollbar-track { background: #040d09; }
+    ::-webkit-scrollbar-thumb { background: #1c3b2d; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #006039; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
@@ -55,21 +95,21 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- Top Navigation Header -->
-  <header class="sticky top-0 z-30 bg-[#0b0f19]/90 backdrop-blur border-b border-[#1f2937]">
+  <header class="sticky top-0 z-30 bg-[#040d09]/90 backdrop-blur border-b border-[#122b20]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
       <!-- Brand -->
       <div class="flex items-center gap-2.5 shrink-0">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 border border-emerald-400/25 flex items-center justify-center shadow-lg shadow-emerald-600/30">
           <i data-lucide="wallet" class="w-5 h-5 text-white"></i>
         </div>
         <div class="hidden sm:block">
-          <h1 class="font-bold text-base leading-none text-white tracking-tight">FinPulse</h1>
+          <h1 class="font-bold text-base leading-none text-white tracking-tight">GGG Financials</h1>
           <p class="text-[11px] text-slate-400 mt-0.5">Controle de Gastos</p>
         </div>
       </div>
 
       <!-- 3 Main Tabs -->
-      <nav class="flex items-center gap-1 bg-[#111827] p-1 rounded-xl border border-[#1f2937]">
+      <nav class="flex items-center gap-1 bg-[#081812] p-1 rounded-xl border border-[#122b20]">
         <button data-tab="dashboard" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
           <span>Dashboard</span>
@@ -107,11 +147,11 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-          <select id="dash-month-select" onchange="renderDashboard()" class="bg-[#111827] border border-[#1f2937] rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+          <select id="dash-month-select" onchange="renderDashboard()" class="bg-[#081812] border border-[#122b20] rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
             <option value="ALL">Todos os meses</option>
           </select>
 
-          <div class="inline-flex rounded-xl bg-[#111827] p-1 border border-[#1f2937] text-xs">
+          <div class="inline-flex rounded-xl bg-[#081812] p-1 border border-[#122b20] text-xs">
             <button id="view-competencia" onclick="setDateMode('competencia')" class="px-3 py-1.5 rounded-lg font-medium transition">Mês da Fatura</button>
             <button id="view-compra" onclick="setDateMode('compra')" class="px-3 py-1.5 rounded-lg font-medium transition">Data da Compra</button>
           </div>
@@ -119,7 +159,7 @@
       </div>
 
       <!-- Empty State Banner (when no data) -->
-      <div id="dash-empty" class="hidden bg-[#111827] border border-dashed border-slate-700 rounded-2xl p-10 text-center space-y-4">
+      <div id="dash-empty" class="hidden bg-[#081812] border border-dashed border-slate-700 rounded-2xl p-10 text-center space-y-4">
         <div class="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto">
           <i data-lucide="file-spreadsheet" class="w-7 h-7"></i>
         </div>
@@ -137,7 +177,7 @@
       <div id="dash-content" class="space-y-6">
         <!-- 4 Main KPI Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-5">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
             <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
               <span>RECEITAS DO PERÍODO</span>
               <i data-lucide="arrow-up-circle" class="w-4 h-4 text-emerald-400"></i>
@@ -146,7 +186,7 @@
             <p id="kpi-income-sub" class="text-xs text-slate-500 mt-1">0 lançamentos</p>
           </div>
 
-          <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-5">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
             <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
               <span>GASTOS TOTAIS</span>
               <i data-lucide="arrow-down-circle" class="w-4 h-4 text-rose-400"></i>
@@ -155,7 +195,7 @@
             <p id="kpi-expense-sub" class="text-xs text-slate-500 mt-1">0 lançamentos</p>
           </div>
 
-          <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-5">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
             <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
               <span>QUANTO SOBROU (SALDO)</span>
               <i data-lucide="piggy-bank" class="w-4 h-4 text-indigo-400"></i>
@@ -164,7 +204,7 @@
             <p class="text-xs text-slate-500 mt-1">Receitas − Gastos Totais</p>
           </div>
 
-          <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-5">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
             <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
               <span>TAXA DE POUPANÇA</span>
               <i data-lucide="percent" class="w-4 h-4 text-amber-400"></i>
@@ -188,7 +228,7 @@
 
         <!-- Breakdown by Origin -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-4 flex items-center justify-between">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-4 flex items-center justify-between">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center">
                 <i data-lucide="landmark" class="w-5 h-5"></i>
@@ -201,7 +241,7 @@
             <span id="orig-conta-itau-pct" class="text-xs font-medium text-slate-400 bg-slate-800/80 px-2 py-1 rounded-lg">0%</span>
           </div>
 
-          <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-4 flex items-center justify-between">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-4 flex items-center justify-between">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
                 <i data-lucide="credit-card" class="w-5 h-5"></i>
@@ -214,7 +254,7 @@
             <span id="orig-cartao-itau-pct" class="text-xs font-medium text-slate-400 bg-slate-800/80 px-2 py-1 rounded-lg">0%</span>
           </div>
 
-          <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-4 flex items-center justify-between">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-4 flex items-center justify-between">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center">
                 <i data-lucide="credit-card" class="w-5 h-5"></i>
@@ -231,7 +271,7 @@
         <!-- Charts Row -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <!-- Category Breakdown -->
-          <div class="lg:col-span-5 bg-[#111827] border border-[#1f2937] rounded-2xl p-5 flex flex-col gap-4">
+          <div class="lg:col-span-5 bg-[#081812] border border-[#122b20] rounded-2xl p-5 flex flex-col gap-4">
             <div>
               <h3 class="font-semibold text-white">Gastos por Categoria</h3>
               <p class="text-xs text-slate-400">Distribuição das despesas no período selecionado</p>
@@ -243,7 +283,7 @@
           </div>
 
           <!-- Monthly Evolution -->
-          <div class="lg:col-span-7 bg-[#111827] border border-[#1f2937] rounded-2xl p-5 flex flex-col">
+          <div class="lg:col-span-7 bg-[#081812] border border-[#122b20] rounded-2xl p-5 flex flex-col">
             <div class="mb-4">
               <h3 class="font-semibold text-white">Evolução Mensal</h3>
               <p class="text-xs text-slate-400">Receitas vs. Gastos Totais e linha de Sobra mensal</p>
@@ -272,26 +312,26 @@
       </div>
 
       <!-- Filters Card -->
-      <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div class="lg:col-span-1">
           <label class="block text-[11px] text-slate-400 mb-1">Buscar descrição</label>
-          <input id="flt-search" oninput="renderTransactions()" type="text" placeholder="Ex: Uber, iFood, Insper..." class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          <input id="flt-search" oninput="renderTransactions()" type="text" placeholder="Ex: Uber, iFood, Insper..." class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
         </div>
         <div>
           <label class="block text-[11px] text-slate-400 mb-1">Mês (Competência)</label>
-          <select id="flt-month" onchange="renderTransactions()" class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+          <select id="flt-month" onchange="renderTransactions()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
             <option value="ALL">Todos os meses</option>
           </select>
         </div>
         <div>
           <label class="block text-[11px] text-slate-400 mb-1">Origem</label>
-          <select id="flt-origin" onchange="renderTransactions()" class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+          <select id="flt-origin" onchange="renderTransactions()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
             <option value="ALL">Todas as origens</option>
           </select>
         </div>
         <div>
           <label class="block text-[11px] text-slate-400 mb-1">Tipo</label>
-          <select id="flt-type" onchange="renderTransactions()" class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+          <select id="flt-type" onchange="renderTransactions()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
             <option value="ALL">Todos os tipos</option>
             <option value="despesa">Despesa</option>
             <option value="receita">Receita</option>
@@ -301,7 +341,7 @@
         </div>
         <div>
           <label class="block text-[11px] text-slate-400 mb-1">Categoria</label>
-          <select id="flt-category" onchange="renderTransactions()" class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+          <select id="flt-category" onchange="renderTransactions()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
             <option value="ALL">Todas as categorias</option>
           </select>
         </div>
@@ -314,10 +354,10 @@
       </div>
 
       <!-- Table -->
-      <div class="bg-[#111827] border border-[#1f2937] rounded-2xl overflow-hidden">
+      <div class="bg-[#081812] border border-[#122b20] rounded-2xl overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left">
-            <thead class="text-xs text-slate-400 uppercase bg-[#0b0f19]/60 border-b border-[#1f2937]">
+            <thead class="text-xs text-slate-400 uppercase bg-[#040d09]/60 border-b border-[#122b20]">
               <tr>
                 <th class="py-3 px-4">Data / Comp.</th>
                 <th class="py-3 px-3">Descrição</th>
@@ -328,7 +368,7 @@
                 <th class="py-3 px-4 text-right">Ações</th>
               </tr>
             </thead>
-            <tbody id="tx-table-body" class="divide-y divide-[#1f2937]"></tbody>
+            <tbody id="tx-table-body" class="divide-y divide-[#122b20]"></tbody>
           </table>
         </div>
         <div id="tx-empty-state" class="hidden py-12 text-center text-slate-500 text-sm">
@@ -347,8 +387,8 @@
       </div>
 
       <!-- Upload Dropzone Card -->
-      <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-6 space-y-5">
-        <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-[#0b0f19]/60 rounded-2xl p-8 text-center transition cursor-pointer">
+      <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-6 space-y-5">
+        <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-[#040d09]/60 rounded-2xl p-8 text-center transition cursor-pointer">
           <input type="file" id="file-input" class="hidden" multiple accept=".xls,.xlsx,.csv" />
           <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-3">
             <i data-lucide="upload-cloud" class="w-6 h-6"></i>
@@ -380,6 +420,8 @@
               <button onclick="confirmImport()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-600/20">Confirmar Importação</button>
             </div>
           </div>
+          <!-- Overall Import Preview Totals Summary -->
+          <div id="import-preview-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
           <div id="import-files-list" class="space-y-4"></div>
         </div>
       </div>
@@ -387,7 +429,7 @@
       <!-- Rules & Backup Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Categorization Rules -->
-        <div class="lg:col-span-2 bg-[#111827] border border-[#1f2937] rounded-2xl p-5 space-y-4">
+        <div class="lg:col-span-2 bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="font-semibold text-white">Regras de Categorização</h3>
@@ -399,28 +441,28 @@
           </div>
 
           <form onsubmit="handleAddRule(event)" class="flex flex-col sm:flex-row gap-2">
-            <input id="rule-keyword" type="text" required placeholder="Palavra-chave (ex: UBER, IFOOD, INSPER)" class="flex-1 bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
-            <select id="rule-category" class="bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"></select>
+            <input id="rule-keyword" type="text" required placeholder="Palavra-chave (ex: UBER, IFOOD, INSPER)" class="flex-1 bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
+            <select id="rule-category" class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"></select>
             <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">Adicionar</button>
           </form>
 
-          <div class="overflow-x-auto max-h-80 overflow-y-auto border border-[#1f2937] rounded-xl">
+          <div class="overflow-x-auto max-h-80 overflow-y-auto border border-[#122b20] rounded-xl">
             <table class="w-full text-sm text-left">
-              <thead class="text-xs text-slate-400 bg-[#0b0f19] sticky top-0">
+              <thead class="text-xs text-slate-400 bg-[#040d09] sticky top-0">
                 <tr>
                   <th class="py-2.5 px-3">Palavra-chave</th>
                   <th class="py-2.5 px-3">Categoria</th>
                   <th class="py-2.5 px-3 text-right">Remover</th>
                 </tr>
               </thead>
-              <tbody id="rules-tbody" class="divide-y divide-[#1f2937]"></tbody>
+              <tbody id="rules-tbody" class="divide-y divide-[#122b20]"></tbody>
             </table>
           </div>
         </div>
 
         <!-- Backup & Cleanup -->
         <div class="space-y-4">
-          <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-5 space-y-3">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-3">
             <h3 class="font-semibold text-white">Backup Local (JSON)</h3>
             <p class="text-xs text-slate-400">Seus dados ficam salvos apenas no navegador. Exporte um backup sempre que quiser.</p>
             <div class="flex flex-col gap-2 pt-1">
@@ -436,7 +478,7 @@
             </div>
           </div>
 
-          <div class="bg-[#111827] border border-[#1f2937] rounded-2xl p-5 space-y-3">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-3">
             <h3 class="font-semibold text-white">Zona de Limpeza</h3>
             <p class="text-xs text-slate-400">Remove todos os lançamentos salvos localmente (suas regras de categoria são preservadas).</p>
             <button onclick="openConfirmModal('Limpar todos os lançamentos?', 'Todos os gastos e receitas importados serão apagados permanentemente deste navegador.', clearAllTransactions)" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-semibold border border-rose-500/30 transition">
@@ -454,7 +496,7 @@
   <!-- MODAL: NOVO LANÇAMENTO MANUAL                                         -->
   <!-- ===================================================================== -->
   <div id="manual-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="bg-[#111827] border border-[#1f2937] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+    <div class="bg-[#081812] border border-[#122b20] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-bold text-white">Novo Lançamento Manual</h3>
         <button onclick="closeManualModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -463,7 +505,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Tipo</label>
-            <select id="m-type" class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200">
+            <select id="m-type" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200">
               <option value="despesa">Despesa</option>
               <option value="receita">Receita</option>
               <option value="pagamento_fatura">Pagamento de Fatura</option>
@@ -472,21 +514,21 @@
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Data</label>
-            <input id="m-date" type="date" required class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200" />
+            <input id="m-date" type="date" required class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200" />
           </div>
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Descrição</label>
-          <input id="m-desc" type="text" required placeholder="Ex: Almoço, Uber, Reembolso..." class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200" />
+          <input id="m-desc" type="text" required placeholder="Ex: Almoço, Uber, Reembolso..." class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Valor (R$)</label>
-            <input id="m-amount" type="number" step="0.01" required placeholder="0,00" class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200" />
+            <input id="m-amount" type="number" step="0.01" required placeholder="0,00" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200" />
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Origem</label>
-            <select id="m-origin" class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200">
+            <select id="m-origin" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200">
               <option value="Conta Itaú">Conta Itaú</option>
               <option value="Cartão Itaú">Cartão Itaú</option>
               <option value="Cartão BTG">Cartão BTG</option>
@@ -496,7 +538,7 @@
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Categoria</label>
-          <select id="m-category" class="w-full bg-[#0b0f19] border border-[#1f2937] rounded-xl px-3 py-2 text-sm text-slate-200"></select>
+          <select id="m-category" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200"></select>
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeManualModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">Cancelar</button>
@@ -510,7 +552,7 @@
   <!-- MODAL: CONFIRMAÇÃO                                                    -->
   <!-- ===================================================================== -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="bg-[#111827] border border-[#1f2937] rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+    <div class="bg-[#081812] border border-[#122b20] rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
       <h3 id="confirm-title" class="text-base font-bold text-white">Confirmar</h3>
       <p id="confirm-msg" class="text-sm text-slate-400"></p>
       <div class="flex justify-end gap-2 pt-2">
@@ -531,7 +573,9 @@
       'Transporte',
       'Educação',
       'Saúde & Academia',
-      'Assinaturas & Lazer',
+      'Assinaturas',
+      'Lazer',
+      'Viagens',
       'Compras',
       'Moradia & Contas',
       'Salário',
@@ -541,8 +585,8 @@
     ];
 
     const CHART_COLORS = [
-      '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4',
-      '#8b5cf6', '#f43f5e', '#14b8a6', '#eab308', '#3b82f6', '#64748b'
+      '#006039', '#008550', '#c9a84c', '#2fa06e', '#06b6d4',
+      '#8b5cf6', '#f43f5e', '#14b8a6', '#eab308', '#3b82f6', '#ec4899', '#5ab88f', '#5d786a'
     ];
 
     const PT_MONTHS = {
@@ -570,13 +614,21 @@
         // Saúde & Academia
         ['TOTAL PASS', 'Saúde & Academia'], ['DROGARIA', 'Saúde & Academia'],
         ['FARMACIA', 'Saúde & Academia'], ['DROGASIL', 'Saúde & Academia'], ['RAIA', 'Saúde & Academia'],
-        // Assinaturas & Lazer
-        ['HBOMAX', 'Assinaturas & Lazer'], ['AMAZONPRIME', 'Assinaturas & Lazer'],
-        ['APPLE.COM', 'Assinaturas & Lazer'], ['GOOGLE ONE', 'Assinaturas & Lazer'],
-        ['GLOBO', 'Assinaturas & Lazer'], ['PLAYSTATION', 'Assinaturas & Lazer'],
-        ['AVANTI PALMEIRAS', 'Assinaturas & Lazer'], ['CLUBE DO INGRESSO', 'Assinaturas & Lazer'],
-        ['ZIGPAY', 'Assinaturas & Lazer'], ['CHOPP', 'Assinaturas & Lazer'],
-        ['SPOTIFY', 'Assinaturas & Lazer'], ['NETFLIX', 'Assinaturas & Lazer'],
+        // Assinaturas
+        ['HBOMAX', 'Assinaturas'], ['AMAZONPRIME', 'Assinaturas'],
+        ['APPLE.COM', 'Assinaturas'], ['GOOGLE ONE', 'Assinaturas'],
+        ['GLOBO', 'Assinaturas'], ['PLAYSTATION', 'Assinaturas'],
+        ['SPOTIFY', 'Assinaturas'], ['NETFLIX', 'Assinaturas'],
+        ['DISNEY', 'Assinaturas'], ['YOUTUBE', 'Assinaturas'],
+        // Lazer
+        ['AVANTI PALMEIRAS', 'Lazer'], ['CLUBE DO INGRESSO', 'Lazer'],
+        ['ZIGPAY', 'Lazer'], ['CHOPP', 'Lazer'],
+        ['CINEMA', 'Lazer'], ['INGRESSO', 'Lazer'],
+        // Viagens
+        ['AIRBNB', 'Viagens'], ['BOOKING', 'Viagens'],
+        ['HOTEL', 'Viagens'], ['LATAM', 'Viagens'],
+        ['AZUL', 'Viagens'], ['GOL', 'Viagens'],
+        ['DECOLAR', 'Viagens'], ['PASSAGEM', 'Viagens'],
         // Compras
         ['MERCADOLIVRE', 'Compras'], ['AMAZONMKTPLC', 'Compras'], ['NEWELL BRANDS', 'Compras'],
         ['RELOJOARIA', 'Compras'], ['EYEWEAR', 'Compras'], ['GREENISH', 'Compras'],
@@ -648,7 +700,7 @@
         success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
         error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
         warning: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
-        info: 'bg-[#111827]/95 border-indigo-500/40 text-slate-100'
+        info: 'bg-[#081812]/95 border-indigo-500/40 text-slate-100'
       };
       const el = document.createElement('div');
       el.className = `pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm shadow-xl backdrop-blur transition-all duration-300 ${styles[type] || styles.info}`;
@@ -741,12 +793,48 @@
           const parsed = JSON.parse(raw);
           state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
           state.rules = Array.isArray(parsed.rules) && parsed.rules.length ? parsed.rules : getDefaultRules();
+
+          // Migrate legacy "Assinaturas & Lazer" into separate "Assinaturas" and "Lazer", and add default "Viagens" rules once
+          const combinedRx = /assinatura.*lazer|lazer.*assinatura/i;
+          const subRx = /HBOMAX|AMAZONPRIME|APPLE\.COM|GOOGLE ONE|GLOBO|PLAYSTATION|SPOTIFY|NETFLIX|DISNEY|YOUTUBE|CHATGPT|OPENAI|ICLOUD|PRIME|ASSINATURA/i;
+          let migrated = false;
+
+          state.transactions.forEach(t => {
+            if (combinedRx.test(t.category || '')) {
+              t.category = subRx.test(t.description || '') ? 'Assinaturas' : 'Lazer';
+              migrated = true;
+            }
+          });
+          state.rules.forEach(r => {
+            if (combinedRx.test(r.category || '')) {
+              r.category = subRx.test(r.keyword || '') ? 'Assinaturas' : 'Lazer';
+              migrated = true;
+            }
+          });
+          if (!parsed._migratedCategoriesV1) {
+            const existingKw = new Set(state.rules.map(r => normalizeText(r.keyword)));
+            [
+              ['AIRBNB', 'Viagens'], ['BOOKING', 'Viagens'], ['HOTEL', 'Viagens'],
+              ['LATAM', 'Viagens'], ['AZUL', 'Viagens'], ['GOL', 'Viagens'],
+              ['DECOLAR', 'Viagens'], ['PASSAGEM', 'Viagens'],
+              ['CINEMA', 'Lazer'], ['INGRESSO', 'Lazer']
+            ].forEach(([kw, cat]) => {
+              if (!existingKw.has(normalizeText(kw))) {
+                state.rules.push({ id: uid(), keyword: kw, category: cat });
+              }
+            });
+            state._migratedCategoriesV1 = true;
+            migrated = true;
+          } else {
+            state._migratedCategoriesV1 = true;
+          }
+          if (migrated) saveState();
           return;
         }
       } catch (e) {
         console.error('Erro ao ler localStorage:', e);
       }
-      state = { transactions: [], rules: getDefaultRules() };
+      state = { transactions: [], rules: getDefaultRules(), _migratedCategoriesV1: true };
       saveState();
     }
 
@@ -1149,6 +1237,7 @@
 
     function renderImportPreview() {
       const container = document.getElementById('import-preview-container');
+      const summaryEl = document.getElementById('import-preview-summary');
       const list = document.getElementById('import-files-list');
 
       if (!pendingBatches.length) {
@@ -1157,23 +1246,72 @@
       }
 
       container.classList.remove('hidden');
+
+      // Compute overall totals across all pending files (entradas, saídas, saldo total)
+      let grandReceitas = 0;
+      let grandDespesas = 0;
+      let grandRecCount = 0;
+      let grandDespCount = 0;
+
+      pendingBatches.forEach(b => {
+        b.processedItems.forEach(it => {
+          if (it.type === 'receita') {
+            grandReceitas += it.amount;
+            grandRecCount++;
+          } else if (it.type === 'despesa') {
+            grandDespesas += it.amount;
+            grandDespCount++;
+          }
+        });
+      });
+
+      const grandSaldo = grandReceitas - grandDespesas;
+      const saldoFormatted = grandSaldo > 0 ? `+${formatBRL(grandSaldo)}` : formatBRL(grandSaldo);
+      const saldoLabel = grandSaldo > 0 ? 'Saldo positivo (entrando)' : (grandSaldo < 0 ? 'Saldo negativo (saindo)' : 'Saldo zerado');
+      const totalRelevantCount = grandRecCount + grandDespCount;
+
+      summaryEl.innerHTML = `
+        <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-4">
+          <span class="text-[11px] font-medium uppercase tracking-wide text-slate-400">Entradas (Receitas)</span>
+          <p class="text-xl font-bold text-emerald-400 mt-1">${grandReceitas > 0 ? '+' + formatBRL(grandReceitas) : formatBRL(0)}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">${grandRecCount} ${grandRecCount === 1 ? 'lançamento' : 'lançamentos'}</p>
+        </div>
+        <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-4">
+          <span class="text-[11px] font-medium uppercase tracking-wide text-slate-400">Saídas (Despesas)</span>
+          <p class="text-xl font-bold text-rose-400 mt-1">${grandDespesas > 0 ? '-' + formatBRL(grandDespesas) : formatBRL(0)}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">${grandDespCount} ${grandDespCount === 1 ? 'lançamento' : 'lançamentos'}</p>
+        </div>
+        <div class="bg-[#040d09] border border-emerald-600/40 rounded-xl p-4">
+          <span class="text-[11px] font-medium uppercase tracking-wide text-slate-400">Saldo Total da Importação</span>
+          <p class="text-xl font-bold mt-1 ${grandSaldo >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${saldoFormatted}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">${saldoLabel} • ${totalRelevantCount} ${totalRelevantCount === 1 ? 'lançamento' : 'lançamentos'}</p>
+        </div>
+      `;
+
       list.innerHTML = pendingBatches.map((b, idx) => {
-        const despesas = b.processedItems.filter(i => i.type === 'despesa').length;
-        const receitas = b.processedItems.filter(i => i.type === 'receita').length;
+        const despesasItems = b.processedItems.filter(i => i.type === 'despesa');
+        const receitasItems = b.processedItems.filter(i => i.type === 'receita');
+        const despesas = despesasItems.length;
+        const receitas = receitasItems.length;
+        const sumDespesas = despesasItems.reduce((s, i) => s + i.amount, 0);
+        const sumReceitas = receitasItems.reduce((s, i) => s + i.amount, 0);
+        const fileSaldo = sumReceitas - sumDespesas;
+        const fileSaldoText = fileSaldo > 0 ? `+${formatBRL(fileSaldo)}` : formatBRL(fileSaldo);
         const pagFatura = b.processedItems.filter(i => i.type === 'pagamento_fatura').length;
         const transf = b.processedItems.filter(i => i.type === 'transferencia_interna').length;
 
         return `
-          <div class="bg-[#0b0f19] border border-[#1f2937] rounded-xl p-4 space-y-3">
+          <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-4 space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <span class="font-semibold text-white text-sm">${b.fileName}</span>
                   <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 text-[11px] font-medium">${b.formatLabel}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${fileSaldo >= 0 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">Saldo: ${fileSaldoText}</span>
                 </div>
                 <div class="flex flex-wrap gap-2 mt-2 text-[11px]">
-                  <span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300">${despesas} despesas</span>
-                  <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300">${receitas} receitas</span>
+                  <span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300">${despesas} despesas (${sumDespesas > 0 ? '-' + formatBRL(sumDespesas) : formatBRL(0)})</span>
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300">${receitas} receitas (${sumReceitas > 0 ? '+' + formatBRL(sumReceitas) : formatBRL(0)})</span>
                   ${pagFatura ? `<span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300">${pagFatura} pag. fatura (ignorado)</span>` : ''}
                   ${transf ? `<span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300">${transf} transf. interna (ignorada)</span>` : ''}
                   ${b.duplicatesCount ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400">${b.duplicatesCount} duplicados ignorados</span>` : ''}
@@ -1183,15 +1321,15 @@
               ${!b.isVariableMonth ? `
                 <div class="flex items-center gap-2 shrink-0">
                   <label class="text-xs text-slate-400">Competência:</label>
-                  <input type="month" value="${b.billingMonth}" onchange="updateBatchMonth(${idx}, this.value)" class="bg-[#111827] border border-[#1f2937] rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-indigo-500" />
+                  <input type="month" value="${b.billingMonth}" onchange="updateBatchMonth(${idx}, this.value)" class="bg-[#081812] border border-[#122b20] rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-indigo-500" />
                 </div>
               ` : `<span class="text-xs text-slate-500">Competência por data do extrato</span>`}
             </div>
 
             ${b.processedItems.length ? `
-              <div class="overflow-x-auto max-h-48 overflow-y-auto border border-[#1f2937] rounded-lg">
+              <div class="overflow-x-auto max-h-48 overflow-y-auto border border-[#122b20] rounded-lg">
                 <table class="w-full text-xs text-left">
-                  <thead class="bg-[#111827] text-slate-400 sticky top-0">
+                  <thead class="bg-[#081812] text-slate-400 sticky top-0">
                     <tr>
                       <th class="py-2 px-3">Data</th>
                       <th class="py-2 px-3">Descrição</th>
@@ -1200,7 +1338,7 @@
                       <th class="py-2 px-3 text-right">Valor</th>
                     </tr>
                   </thead>
-                  <tbody class="divide-y divide-[#1f2937]">
+                  <tbody class="divide-y divide-[#122b20]">
                     ${b.processedItems.slice(0, 30).map(it => `
                       <tr>
                         <td class="py-1.5 px-3 text-slate-400 whitespace-nowrap">${formatDateBR(it.date)}</td>
@@ -1382,7 +1520,7 @@
           labels: entries.length ? entries.map(e => e[0]) : ['Sem gastos'],
           datasets: [{
             data: entries.length ? entries.map(e => e[1]) : [1],
-            backgroundColor: entries.length ? CHART_COLORS : ['#1f2937'],
+            backgroundColor: entries.length ? CHART_COLORS : ['#122b20'],
             borderWidth: 0,
             hoverOffset: 5
           }]
@@ -1422,7 +1560,7 @@
                 <span class="text-white font-semibold">${formatBRL(val)}</span>
               </div>
             </div>
-            <div class="w-full h-1.5 bg-[#0b0f19] rounded-full overflow-hidden">
+            <div class="w-full h-1.5 bg-[#040d09] rounded-full overflow-hidden">
               <div class="h-full rounded-full" style="width:${Math.min(100, pct)}%; background:${color}"></div>
             </div>
           </div>
@@ -1455,7 +1593,7 @@
               type: 'bar',
               label: 'Receitas',
               data: incomes,
-              backgroundColor: '#10b981',
+              backgroundColor: '#007a49',
               borderRadius: 6,
               order: 2
             },
@@ -1471,8 +1609,8 @@
               type: 'line',
               label: 'Sobra (Saldo)',
               data: balances,
-              borderColor: '#6366f1',
-              backgroundColor: '#6366f1',
+              borderColor: '#c9a84c',
+              backgroundColor: '#c9a84c',
               borderWidth: 2.5,
               tension: 0.3,
               pointRadius: 4,
@@ -1585,7 +1723,7 @@
               <span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${originBadge}">${t.origin}</span>
             </td>
             <td class="py-2.5 px-3">
-              <select onchange="updateTxType('${t.id}', this.value)" class="bg-[#0b0f19] border border-[#1f2937] rounded-lg px-2 py-1 text-xs text-slate-300 focus:outline-none focus:border-indigo-500">
+              <select onchange="updateTxType('${t.id}', this.value)" class="bg-[#040d09] border border-[#122b20] rounded-lg px-2 py-1 text-xs text-slate-300 focus:outline-none focus:border-indigo-500">
                 <option value="despesa" ${t.type === 'despesa' ? 'selected' : ''}>Despesa</option>
                 <option value="receita" ${t.type === 'receita' ? 'selected' : ''}>Receita</option>
                 <option value="pagamento_fatura" ${t.type === 'pagamento_fatura' ? 'selected' : ''}>Pag. Fatura</option>
@@ -1594,7 +1732,7 @@
             </td>
             <td class="py-2.5 px-3">
               <div class="flex items-center gap-1.5">
-                <select onchange="updateTxCategory('${t.id}', this.value)" class="bg-[#0b0f19] border border-[#1f2937] rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                <select onchange="updateTxCategory('${t.id}', this.value)" class="bg-[#040d09] border border-[#122b20] rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
                   ${CATEGORIES.map(c => `<option value="${c}" ${t.category === c ? 'selected' : ''}>${c}</option>`).join('')}
                 </select>
                 <button onclick="quickCreateRule('${t.id}')" title="Criar regra automática para esta descrição" class="p-1.5 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 transition">
@@ -1718,7 +1856,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `finpulse-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `ggg-financials-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Backup JSON exportado!', 'success');
