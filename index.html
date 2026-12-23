@@ -426,6 +426,22 @@
         </div>
       </div>
 
+      <!-- Upload History (Remove Specific Upload) -->
+      <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-semibold text-white">Histórico de Uploads</h3>
+            <p class="text-xs text-slate-400">Gerencie os arquivos importados e remova apenas os dados de um upload específico sem apagar tudo.</p>
+          </div>
+          <button id="btn-undo-last-upload" onclick="promptDeleteLastUpload()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-semibold transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            Limpar último upload
+          </button>
+        </div>
+
+        <div id="upload-history-list" class="space-y-2"></div>
+      </div>
+
       <!-- Rules & Backup Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Categorization Rules -->
@@ -647,7 +663,8 @@
     // =========================================================================
     let state = {
       transactions: [],
-      rules: []
+      rules: [],
+      uploads: []
     };
 
     let currentTab = 'dashboard';
@@ -808,6 +825,7 @@
           const parsed = JSON.parse(raw);
           state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
           state.rules = Array.isArray(parsed.rules) && parsed.rules.length ? parsed.rules : getDefaultRules();
+          state.uploads = Array.isArray(parsed.uploads) ? parsed.uploads : [];
 
           // Migrate legacy "Assinaturas & Lazer" into separate "Assinaturas" and "Lazer", and add default "Viagens" rules once
           const combinedRx = /assinatura.*lazer|lazer.*assinatura/i;
@@ -849,7 +867,7 @@
       } catch (e) {
         console.error('Erro ao ler localStorage:', e);
       }
-      state = { transactions: [], rules: getDefaultRules(), _migratedCategoriesV1: true };
+      state = { transactions: [], rules: getDefaultRules(), uploads: [], _migratedCategoriesV1: true };
       saveState();
     }
 
@@ -1027,6 +1045,9 @@
         const normDesc = normalizeText(baseDesc);
         if (
           normDesc.includes('PAGAMENTO EFETUADO') ||
+          normDesc.includes('PAGAMENTO COM SALDO') ||
+          normDesc.includes('PAGAMENTO DE FATURA') ||
+          normDesc.includes('PAGAMENTO RECEBIDO') ||
           normDesc.includes('CONTROLE DE SALDO') ||
           normDesc.includes('SUBTOTAL')
         ) continue;
@@ -1385,10 +1406,23 @@
 
     function confirmImport() {
       let totalAdded = 0;
+      const nowIso = new Date().toISOString();
       for (const b of pendingBatches) {
         if (b.processedItems && b.processedItems.length) {
-          state.transactions.push(...b.processedItems);
-          totalAdded += b.processedItems.length;
+          const uploadId = uid();
+          const taggedItems = b.processedItems.map(it => ({ ...it, uploadId }));
+          state.transactions.push(...taggedItems);
+          if (!Array.isArray(state.uploads)) state.uploads = [];
+          state.uploads.unshift({
+            id: uploadId,
+            fileName: b.fileName,
+            formatLabel: b.formatLabel,
+            origin: b.origin,
+            billingMonth: b.isVariableMonth ? null : b.billingMonth,
+            uploadedAt: nowIso,
+            count: taggedItems.length
+          });
+          totalAdded += taggedItems.length;
         }
       }
       saveState();
@@ -1424,7 +1458,7 @@
 
       if (tab === 'dashboard') { populateDashboardMonths(); renderDashboard(); }
       if (tab === 'transactions') { populateTransactionFilters(); renderTransactions(); }
-      if (tab === 'import') renderRules();
+      if (tab === 'import') { renderUploadHistory(); renderRules(); }
       lucide.createIcons();
     }
 
@@ -1821,6 +1855,94 @@
     }
 
     // =========================================================================
+    // UPLOAD HISTORY (PER-UPLOAD CLEANUP)
+    // =========================================================================
+    function formatDateTimeBR(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      if (isNaN(d)) return iso;
+      return d.toLocaleString('pt-BR', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function renderUploadHistory() {
+      const listEl = document.getElementById('upload-history-list');
+      const undoBtn = document.getElementById('btn-undo-last-upload');
+      if (!listEl) return;
+
+      const uploads = Array.isArray(state.uploads) ? state.uploads : [];
+      if (undoBtn) undoBtn.classList.toggle('hidden', uploads.length === 0);
+
+      if (!uploads.length) {
+        listEl.innerHTML = `<p class="text-xs text-slate-500 italic py-2">Nenhum upload registrado ainda. Novos arquivos importados aparecerão listados aqui para que você possa limpar um upload específico quando quiser.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = uploads.map((u, idx) => {
+        const linked = state.transactions.filter(t => t.uploadId === u.id);
+        const recSum = linked.filter(t => t.type === 'receita').reduce((s, t) => s + t.amount, 0);
+        const despSum = linked.filter(t => t.type === 'despesa').reduce((s, t) => s + t.amount, 0);
+        const net = recSum - despSum;
+        const netText = net > 0 ? `+${formatBRL(net)}` : formatBRL(net);
+
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#040d09] border border-[#122b20] rounded-xl px-4 py-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                ${idx === 0 ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold uppercase tracking-wide">Mais recente</span>` : ''}
+                <span class="text-sm font-medium text-white truncate">${u.fileName}</span>
+                <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 text-[11px] font-medium">${u.formatLabel || u.origin}</span>
+                ${u.billingMonth ? `<span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[11px]">Comp: ${formatMonthLabel(u.billingMonth)}</span>` : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-slate-400">
+                <span>Enviado em ${formatDateTimeBR(u.uploadedAt)}</span>
+                <span>•</span>
+                <span>${linked.length} ${linked.length === 1 ? 'lançamento ativo' : 'lançamentos ativos'}</span>
+                <span>•</span>
+                <span class="font-medium ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}">Saldo: ${netText}</span>
+              </div>
+            </div>
+            <button onclick="promptDeleteUpload('${u.id}')" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-medium transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              Limpar este upload
+            </button>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function promptDeleteUpload(uploadId) {
+      const u = (state.uploads || []).find(item => item.id === uploadId);
+      if (!u) return;
+      const count = state.transactions.filter(t => t.uploadId === uploadId).length;
+      openConfirmModal(
+        'Limpar dados deste upload?',
+        `O arquivo "${u.fileName}" e seus ${count} lançamento(s) serão removidos. Os demais uploads permanecem intactos.`,
+        () => deleteUpload(uploadId)
+      );
+    }
+
+    function promptDeleteLastUpload() {
+      const uploads = state.uploads || [];
+      if (!uploads.length) return;
+      promptDeleteUpload(uploads[0].id);
+    }
+
+    function deleteUpload(uploadId) {
+      const u = (state.uploads || []).find(item => item.id === uploadId);
+      const before = state.transactions.length;
+      state.transactions = state.transactions.filter(t => t.uploadId !== uploadId);
+      const removed = before - state.transactions.length;
+      state.uploads = (state.uploads || []).filter(item => item.id !== uploadId);
+      saveState();
+      renderUploadHistory();
+      showToast(`Upload "${u ? u.fileName : ''}" removido (${removed} lançamento(s) apagado(s)).`, 'info');
+    }
+
+    // =========================================================================
     // RULES & BACKUP
     // =========================================================================
     function renderRules() {
@@ -1891,6 +2013,7 @@
           if (!Array.isArray(parsed.transactions)) throw new Error('Inválido');
           state.transactions = parsed.transactions;
           if (Array.isArray(parsed.rules)) state.rules = parsed.rules;
+          state.uploads = Array.isArray(parsed.uploads) ? parsed.uploads : [];
           saveState();
           showToast('Backup restaurado com sucesso!', 'success');
           switchTab('dashboard');
@@ -1903,6 +2026,7 @@
 
     function clearAllTransactions() {
       state.transactions = [];
+      state.uploads = [];
       saveState();
       showToast('Todos os lançamentos foram apagados.', 'info');
       switchTab('dashboard');
