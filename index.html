@@ -763,11 +763,26 @@
       if (!text) return null;
       const clean = String(text).toLowerCase();
       for (const [name, num] of Object.entries(PT_MONTHS)) {
-        const rx = new RegExp(`${name}[\\s/\\-]+(20\\d{2})`, 'i');
+        const rx = new RegExp(`${name}(?:\\s+de\\s+|[\\s/\\-]+)(20\\d{2})`, 'i');
         const m = clean.match(rx);
         if (m) return `${m[1]}-${num}`;
       }
       return null;
+    }
+
+    function getPredominantMonth(items) {
+      const counts = {};
+      for (const it of items) {
+        if (it.date && it.date.length >= 7) {
+          const ym = it.date.slice(0, 7);
+          counts[ym] = (counts[ym] || 0) + 1;
+        }
+      }
+      const entries = Object.entries(counts);
+      if (!entries.length) return null;
+      // Highest frequency first; on tie, prefer the most recent month
+      entries.sort((a, b) => (b[1] - a[1]) || b[0].localeCompare(a[0]));
+      return entries[0][0];
     }
 
     function categorize(description, type) {
@@ -1044,14 +1059,14 @@
 
     // --- FORMATO C: Fatura Cartão de Crédito BTG ---
     function parseCartaoBTG(rows, fileName) {
-      let billingMonth = null;
+      let fallbackMonth = null;
       const topText = rows.slice(0, 20).flat().join(' ');
-      billingMonth = extractPtMonthYear(topText);
-      if (!billingMonth) {
+      fallbackMonth = extractPtMonthYear(topText);
+      if (!fallbackMonth) {
         const fnMatch = fileName.match(/(20\d{2})[-_](\d{2})/);
-        if (fnMatch) billingMonth = `${fnMatch[1]}-${fnMatch[2]}`;
+        if (fnMatch) fallbackMonth = `${fnMatch[1]}-${fnMatch[2]}`;
       }
-      if (!billingMonth) billingMonth = new Date().toISOString().slice(0, 7);
+      if (!fallbackMonth) fallbackMonth = new Date().toISOString().slice(0, 7);
 
       // Locate "Total de compras e despesas" section first, then its header row
       let sectionIdx = -1;
@@ -1105,7 +1120,7 @@
 
           items.push({
             date,
-            billingMonth,
+            billingMonth: fallbackMonth,
             description: desc,
             origin: 'Cartão BTG',
             type,
@@ -1114,6 +1129,10 @@
           });
         }
       }
+
+      // Usa o mês predominante das compras da fatura BTG como competência (evita erro quando a fatura fecha no dia 1º do mês seguinte)
+      const billingMonth = getPredominantMonth(items) || fallbackMonth;
+      items.forEach(it => { it.billingMonth = billingMonth; });
 
       return {
         fileName,
