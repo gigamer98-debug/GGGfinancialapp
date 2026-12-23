@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FinPulse — Controle de Gastos & Investimentos</title>
+  <title>GGG Financials — Controle de Gastos & Investimentos</title>
 
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -44,7 +44,7 @@
   <style>
     body {
       font-family: 'Inter', sans-serif;
-      background-color: #090d16;
+      background-color: #07100d;
       color: #f1f5f9;
     }
     /* Custom scrollbar for dark mode */
@@ -64,7 +64,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col md:flex-row antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+<body class="min-h-screen flex flex-col md:flex-row antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
 
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
@@ -72,10 +72,10 @@
   <!-- Mobile Header -->
   <header class="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900/95 border-b border-slate-800 sticky top-0 z-30 backdrop-blur">
     <div class="flex items-center gap-2.5">
-      <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+      <div class="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
         <i data-lucide="trending-up" class="w-4 h-4 text-white"></i>
       </div>
-      <span class="font-bold text-base tracking-tight text-white">FinPulse</span>
+      <span class="font-bold text-base tracking-tight text-white">GGG Financials</span>
     </div>
     <button id="mobile-menu-btn" class="p-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition" aria-label="Abrir menu">
       <i data-lucide="menu" class="w-5 h-5"></i>
@@ -91,11 +91,11 @@
       <!-- Brand -->
       <div class="px-5 py-6 flex items-center justify-between border-b border-slate-800/70">
         <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-500/25">
             <i data-lucide="trending-up" class="w-5 h-5 text-white"></i>
           </div>
           <div>
-            <h1 class="font-bold text-lg leading-none text-white tracking-tight">FinPulse</h1>
+            <h1 class="font-bold text-lg leading-none text-white tracking-tight">GGG Financials</h1>
             <p class="text-[11px] text-slate-400 mt-1">Gastos & Investimentos</p>
           </div>
         </div>
@@ -157,7 +157,7 @@
             <p class="text-sm text-slate-400 mt-0.5">Resumo consolidado do seu patrimônio e fluxo de caixa.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button onclick="switchTab('import')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition shadow-lg shadow-indigo-600/20">
+            <button onclick="switchTab('import')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition shadow-lg shadow-emerald-600/20">
               <i data-lucide="upload" class="w-4 h-4"></i>
               Importar Extrato
             </button>
@@ -173,7 +173,7 @@
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
             <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
               <span>PATRIMÔNIO CONSOLIDADO</span>
-              <i data-lucide="landmark" class="w-4 h-4 text-indigo-400"></i>
+              <i data-lucide="landmark" class="w-4 h-4 text-emerald-400"></i>
             </div>
             <p id="ov-net-worth" class="text-2xl font-bold text-white">R$ 0,00</p>
             <p id="ov-net-worth-sub" class="text-xs text-slate-400 mt-1.5">Investimentos + Saldo em Caixa</p>
@@ -215,7 +215,7 @@
                 <h3 class="font-semibold text-white">Fluxo de Caixa Mensal</h3>
                 <p class="text-xs text-slate-400">Comparativo de receitas e despesas recentes</p>
               </div>
-              <button onclick="switchTab('expenses')" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">Ver detalhes &rarr;</button>
+              <button onclick="switchTab('expenses')" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium">Ver detalhes &rarr;</button>
             </div>
             <div class="h-64 relative">
               <canvas id="ov-cashflow-chart"></canvas>
@@ -228,7 +228,7 @@
                 <h3 class="font-semibold text-white">Alocação da Carteira</h3>
                 <p class="text-xs text-slate-400">Distribuição por classe de ativo</p>
               </div>
-              <button onclick="switchTab('investments')" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">Abrir &rarr;</button>
+              <button onclick="switchTab('investments')" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium">Abrir &rarr;</button>
             </div>
             <div class="h-52 relative flex-1">
               <canvas id="ov-allocation-chart"></canvas>
@@ -249,7 +249,7 @@
           <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5">
             <div class="flex items-center justify-between mb-3">
               <h3 class="font-semibold text-white">Últimas Movimentações</h3>
-              <button onclick="switchTab('expenses')" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium">Ver todas</button>
+              <button onclick="switchTab('expenses')" class="text-xs text-emerald-400 hover:text-emerald-300 font-medium">Ver todas</button>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-sm text-left">
@@ -278,7 +278,7 @@
             <p class="text-sm text-slate-400 mt-0.5">Acompanhe receitas, despesas e categorização inteligente.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button onclick="openExpenseModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition shadow-lg shadow-indigo-600/20">
+            <button onclick="openExpenseModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition shadow-lg shadow-emerald-600/20">
               <i data-lucide="plus" class="w-4 h-4"></i>
               Lançamento Manual
             </button>
@@ -305,7 +305,7 @@
           </div>
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
             <span class="text-xs font-medium text-slate-400">TAXA DE POUPANÇA</span>
-            <p id="exp-kpi-savings" class="text-2xl font-bold text-indigo-400 mt-1">0,0%</p>
+            <p id="exp-kpi-savings" class="text-2xl font-bold text-emerald-400 mt-1">0,0%</p>
           </div>
         </div>
 
@@ -332,25 +332,25 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label class="block text-xs text-slate-400 mb-1">Mês / Período</label>
-              <select id="filter-month" onchange="renderExpenses()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+              <select id="filter-month" onchange="renderExpenses()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
                 <option value="ALL">Todos os meses</option>
               </select>
             </div>
             <div>
               <label class="block text-xs text-slate-400 mb-1">Categoria</label>
-              <select id="filter-category" onchange="renderExpenses()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+              <select id="filter-category" onchange="renderExpenses()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
                 <option value="ALL">Todas as categorias</option>
               </select>
             </div>
             <div>
               <label class="block text-xs text-slate-400 mb-1">Conta / Banco</label>
-              <select id="filter-account" onchange="renderExpenses()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+              <select id="filter-account" onchange="renderExpenses()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
                 <option value="ALL">Todas as contas</option>
               </select>
             </div>
             <div>
               <label class="block text-xs text-slate-400 mb-1">Buscar descrição</label>
-              <input id="filter-search" oninput="renderExpenses()" type="text" placeholder="Ex: iFood, Uber..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+              <input id="filter-search" oninput="renderExpenses()" type="text" placeholder="Ex: iFood, Uber..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
             </div>
           </div>
 
@@ -383,11 +383,11 @@
             <p class="text-sm text-slate-400 mt-0.5">Rentabilidade por cota (TWR), preço médio, proventos e cotações B3.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button id="btn-fetch-quotes" onclick="fetchB3Quotes()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition shadow-lg shadow-emerald-600/20">
+            <button id="btn-fetch-quotes" onclick="fetchB3Quotes()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-sm font-medium transition">
               <i data-lucide="refresh-cw" class="w-4 h-4"></i>
               Atualizar Cotações B3
             </button>
-            <button onclick="openInvestmentModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">
+            <button onclick="openInvestmentModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition shadow-lg shadow-emerald-600/20">
               <i data-lucide="plus" class="w-4 h-4"></i>
               Nova Operação
             </button>
@@ -424,7 +424,7 @@
                 <p id="inv-line-sub" class="text-xs text-slate-400">Evolução percentual acumulada ajustada por aportes</p>
               </div>
               <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs">
-                <button id="btn-chart-twr" onclick="setInvLineMode('twr')" class="px-3 py-1 rounded-lg bg-indigo-600 text-white font-medium transition">Rentabilidade %</button>
+                <button id="btn-chart-twr" onclick="setInvLineMode('twr')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-medium transition">Rentabilidade %</button>
                 <button id="btn-chart-equity" onclick="setInvLineMode('equity')" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">Patrimônio R$</button>
               </div>
             </div>
@@ -440,7 +440,7 @@
                 <p class="text-xs text-slate-400">Composição atual da carteira</p>
               </div>
               <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs">
-                <button id="btn-alloc-class" onclick="setInvAllocMode('class')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium transition">Classe</button>
+                <button id="btn-alloc-class" onclick="setInvAllocMode('class')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-medium transition">Classe</button>
                 <button id="btn-alloc-asset" onclick="setInvAllocMode('asset')" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition">Ativo</button>
               </div>
             </div>
@@ -522,7 +522,7 @@
             <div>
               <label class="block text-xs font-medium text-slate-400 mb-1.5">Tipo de Extrato</label>
               <div class="grid grid-cols-2 gap-2">
-                <button type="button" id="imp-type-expenses" onclick="setImportType('expenses')" class="px-3 py-2.5 rounded-xl border text-sm font-medium transition flex items-center justify-center gap-2 bg-indigo-600/20 border-indigo-500 text-indigo-300">
+                <button type="button" id="imp-type-expenses" onclick="setImportType('expenses')" class="px-3 py-2.5 rounded-xl border text-sm font-medium transition flex items-center justify-center gap-2 bg-emerald-600/20 border-emerald-500 text-emerald-300">
                   <i data-lucide="wallet" class="w-4 h-4"></i>
                   Bancário / Cartão
                 </button>
@@ -535,14 +535,14 @@
 
             <div>
               <label class="block text-xs font-medium text-slate-400 mb-1.5">Instituição / Conta</label>
-              <input id="imp-institution" type="text" value="Nubank" placeholder="Ex: Nubank, Itaú, BTG Pactual, XP..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
+              <input id="imp-institution" type="text" value="Nubank" placeholder="Ex: Nubank, Itaú, BTG Pactual, XP..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-emerald-500" />
             </div>
           </div>
 
           <!-- Dropzone -->
-          <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-950/60 rounded-2xl p-8 text-center transition cursor-pointer">
+          <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-emerald-500 bg-slate-950/60 rounded-2xl p-8 text-center transition cursor-pointer">
             <input type="file" id="file-input" class="hidden" accept=".csv,.xlsx,.xls,.ofx,.pdf" />
-            <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-3">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto mb-3">
               <i data-lucide="upload-cloud" class="w-6 h-6"></i>
             </div>
             <p class="text-sm font-medium text-white">Arraste e solte seu extrato aqui, ou clique para selecionar</p>
@@ -590,16 +590,16 @@
                 <h3 class="font-semibold text-white">Regras de Categorização Automática</h3>
                 <p class="text-xs text-slate-400">Se a descrição contiver a palavra-chave, a categoria será aplicada automaticamente.</p>
               </div>
-              <button onclick="applyAllRulesRetroactively()" class="px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-medium transition">
+              <button onclick="applyAllRulesRetroactively()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-medium transition">
                 Aplicar em todos os gastos
               </button>
             </div>
 
             <!-- Add Rule Form -->
             <form onsubmit="handleAddRule(event)" class="flex flex-col sm:flex-row gap-2">
-              <input id="new-rule-keyword" type="text" required placeholder="Palavra-chave (ex: IFOOD, UBER)" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
-              <select id="new-rule-category" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"></select>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">Adicionar</button>
+              <input id="new-rule-keyword" type="text" required placeholder="Palavra-chave (ex: IFOOD, UBER)" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500" />
+              <select id="new-rule-category" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500"></select>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition">Adicionar</button>
             </form>
 
             <div class="overflow-x-auto max-h-80 overflow-y-auto">
@@ -637,7 +637,7 @@
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
               <h3 class="font-semibold text-white">Gerenciamento de Dados</h3>
               <div class="flex flex-col gap-2 pt-1">
-                <button onclick="openConfirmModal('Restaurar dados de exemplo?', 'Seus dados atuais serão substituídos pelos dados fictícios de demonstração.', restoreSeedData)" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600/15 hover:bg-indigo-600/25 text-indigo-300 text-sm font-medium border border-indigo-500/30 transition">
+                <button onclick="openConfirmModal('Restaurar dados de exemplo?', 'Seus dados atuais serão substituídos pelos dados fictícios de demonstração.', restoreSeedData)" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-300 text-sm font-medium border border-emerald-500/30 transition">
                   <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                   Restaurar Dados de Exemplo
                 </button>
@@ -697,7 +697,7 @@
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeExpenseModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">Cancelar</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium">Salvar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium">Salvar</button>
         </div>
       </form>
     </div>
@@ -759,7 +759,7 @@
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeInvestmentModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">Cancelar</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium">Salvar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium">Salvar</button>
         </div>
       </form>
     </div>
@@ -783,15 +783,16 @@
     // =========================================================================
     // CONFIGURATION & CONSTANTS
     // =========================================================================
-    const STORAGE_KEY = 'finpulse_data_v1';
+    const STORAGE_KEY = 'ggg_financials_data_v1';
+    const LEGACY_STORAGE_KEY = 'finpulse_data_v1';
     const CATEGORIES = [
       'Alimentação', 'Transporte', 'Moradia', 'Lazer', 'Saúde',
       'Assinaturas', 'Compras', 'Educação', 'Salário/Receitas',
       'Investimentos', 'Outros'
     ];
     const CHART_COLORS = [
-      '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4',
-      '#8b5cf6', '#f43f5e', '#14b8a6', '#eab308', '#3b82f6', '#64748b'
+      '#10b981', '#14b8a6', '#22c55e', '#06b6d4', '#f59e0b',
+      '#84cc16', '#3b82f6', '#eab308', '#f43f5e', '#0ea5e9', '#64748b'
     ];
 
     // Configure PDF.js worker
@@ -906,7 +907,7 @@
         success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
         error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
         warning: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
-        info: 'bg-slate-900/95 border-indigo-500/40 text-slate-100'
+        info: 'bg-slate-900/95 border-emerald-500/40 text-slate-100'
       };
       const el = document.createElement('div');
       el.className = `pointer-events-auto border rounded-xl px-4 py-3 text-sm shadow-xl backdrop-blur flex items-center justify-between gap-3 transition-all duration-300 ${colors[type] || colors.info}`;
@@ -1050,7 +1051,7 @@
     // =========================================================================
     function loadState() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
+        const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
         if (saved) {
           state = JSON.parse(saved);
           if (!state.rules) state.rules = getDefaultRules();
@@ -1162,7 +1163,7 @@
         const isTarget = btn.dataset.tab === tabName;
         btn.className = `nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
           isTarget
-            ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20'
+            ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20'
             : 'text-slate-400 hover:bg-slate-800/80 hover:text-slate-100'
         }`;
       });
@@ -1231,7 +1232,7 @@
       }
       if (portfolio.positions.length > 0) {
         const top = portfolio.positions[0];
-        insights.push({ icon: 'pie-chart', color: 'text-indigo-400', text: `Maior posição atual: ${top.ticker} representando ${top.weight.toFixed(1)}% da carteira.` });
+        insights.push({ icon: 'pie-chart', color: 'text-emerald-400', text: `Maior posição atual: ${top.ticker} representando ${top.weight.toFixed(1)}% da carteira.` });
       }
       const uncategorized = state.transactions.filter(t => t.category === 'Outros').length;
       if (uncategorized > 0) {
@@ -1346,10 +1347,10 @@
             <td class="py-2.5 px-3 text-slate-400 text-xs">${t.account || '-'}</td>
             <td class="py-2.5 px-3">
               <div class="flex items-center gap-1.5">
-                <select onchange="updateTransactionCategory('${t.id}', this.value)" class="bg-slate-950 border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+                <select onchange="updateTransactionCategory('${t.id}', this.value)" class="bg-slate-950 border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
                   ${CATEGORIES.map(c => `<option value="${c}" ${t.category === c ? 'selected' : ''}>${c}</option>`).join('')}
                 </select>
-                <button onclick="saveRuleFromTransaction('${t.id}')" title="Salvar regra automática para esta descrição" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-400 hover:bg-indigo-500/10 transition">
+                <button onclick="saveRuleFromTransaction('${t.id}')" title="Salvar regra automática para esta descrição" class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 transition">
                   <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
@@ -1453,7 +1454,7 @@
             <td class="py-3 px-2 text-right text-slate-300">${p.quantity.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}</td>
             <td class="py-3 px-2 text-right text-slate-400">${formatBRL(p.avgPrice)}</td>
             <td class="py-3 px-2 text-right">
-              <input type="number" step="0.01" value="${p.currentPrice.toFixed(2)}" onchange="updateAssetPrice('${p.ticker}', this.value)" class="w-24 text-right bg-slate-950 border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-indigo-500" />
+              <input type="number" step="0.01" value="${p.currentPrice.toFixed(2)}" onchange="updateAssetPrice('${p.ticker}', this.value)" class="w-24 text-right bg-slate-950 border border-slate-700/80 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-emerald-500" />
             </td>
             <td class="py-3 px-2 text-right font-semibold text-white whitespace-nowrap">${formatBRL(p.currentValue)}</td>
             <td class="py-3 px-2 text-right text-slate-400">${p.weight.toFixed(1)}%</td>
@@ -1519,10 +1520,10 @@
     function setInvLineMode(mode) {
       invLineMode = mode;
       document.getElementById('btn-chart-twr').className = mode === 'twr'
-        ? 'px-3 py-1 rounded-lg bg-indigo-600 text-white font-medium transition'
+        ? 'px-3 py-1 rounded-lg bg-emerald-600 text-white font-medium transition'
         : 'px-3 py-1 rounded-lg text-slate-400 hover:text-white transition';
       document.getElementById('btn-chart-equity').className = mode === 'equity'
-        ? 'px-3 py-1 rounded-lg bg-indigo-600 text-white font-medium transition'
+        ? 'px-3 py-1 rounded-lg bg-emerald-600 text-white font-medium transition'
         : 'px-3 py-1 rounded-lg text-slate-400 hover:text-white transition';
       document.getElementById('inv-line-title').textContent = mode === 'twr'
         ? 'Rentabilidade da Carteira (TWR) vs. CDI'
@@ -1533,10 +1534,10 @@
     function setInvAllocMode(mode) {
       invAllocMode = mode;
       document.getElementById('btn-alloc-class').className = mode === 'class'
-        ? 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium transition'
+        ? 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-medium transition'
         : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition';
       document.getElementById('btn-alloc-asset').className = mode === 'asset'
-        ? 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-medium transition'
+        ? 'px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-medium transition'
         : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition';
       renderInvestments();
     }
@@ -1712,8 +1713,8 @@
           {
             label: 'Carteira (TWR %)',
             data: snaps.map(s => s.twrPct),
-            borderColor: '#6366f1',
-            backgroundColor: 'rgba(99, 102, 241, 0.15)',
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.16)',
             fill: true,
             tension: 0.35,
             pointRadius: 3
@@ -1721,7 +1722,7 @@
           {
             label: 'CDI (%)',
             data: snaps.map(s => s.cdiPct),
-            borderColor: '#10b981',
+            borderColor: '#f59e0b',
             borderDash: [5, 5],
             fill: false,
             tension: 0.35,
@@ -1777,7 +1778,7 @@
       importType = type;
       const expBtn = document.getElementById('imp-type-expenses');
       const invBtn = document.getElementById('imp-type-investments');
-      const activeCls = 'bg-indigo-600/20 border-indigo-500 text-indigo-300';
+      const activeCls = 'bg-emerald-600/20 border-emerald-500 text-emerald-300';
       const idleCls = 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200';
       expBtn.className = `px-3 py-2.5 rounded-xl border text-sm font-medium transition flex items-center justify-center gap-2 ${type === 'expenses' ? activeCls : idleCls}`;
       invBtn.className = `px-3 py-2.5 rounded-xl border text-sm font-medium transition flex items-center justify-center gap-2 ${type === 'investments' ? activeCls : idleCls}`;
@@ -1982,7 +1983,7 @@
         body.innerHTML = pendingImportItems.slice(0, 50).map(item => `
           <tr>
             <td class="p-3 text-slate-400">${formatDateBR(item.date)}</td>
-            <td class="p-3 text-indigo-300">${item.type}</td>
+            <td class="p-3 text-emerald-300">${item.type}</td>
             <td class="p-3 font-semibold text-white">${item.ticker}</td>
             <td class="p-3 text-right font-semibold text-emerald-400">${formatBRL(item.total)}</td>
           </tr>
@@ -2025,7 +2026,7 @@
       const tbody = document.getElementById('rules-table-body');
       tbody.innerHTML = state.rules.map(r => `
         <tr class="hover:bg-slate-800/40">
-          <td class="py-2.5 pr-3 font-mono text-xs text-indigo-300">${r.keyword}</td>
+          <td class="py-2.5 pr-3 font-mono text-xs text-emerald-300">${r.keyword}</td>
           <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-xs">${r.category}</span></td>
           <td class="py-2.5 pl-3 text-right">
             <button onclick="deleteRule('${r.id}')" class="p-1 rounded text-slate-500 hover:text-rose-400">
@@ -2073,7 +2074,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `finpulse-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `ggg-financials-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Backup JSON exportado!', 'success');
@@ -2226,14 +2227,14 @@
       fileInput.addEventListener('change', (e) => handleFileSelection(e.target.files[0]));
       dropzone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        dropzone.classList.add('border-indigo-500', 'bg-indigo-500/5');
+        dropzone.classList.add('border-emerald-500', 'bg-emerald-500/5');
       });
       dropzone.addEventListener('dragleave', () => {
-        dropzone.classList.remove('border-indigo-500', 'bg-indigo-500/5');
+        dropzone.classList.remove('border-emerald-500', 'bg-emerald-500/5');
       });
       dropzone.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropzone.classList.remove('border-indigo-500', 'bg-indigo-500/5');
+        dropzone.classList.remove('border-emerald-500', 'bg-emerald-500/5');
         if (e.dataTransfer.files.length) handleFileSelection(e.dataTransfer.files[0]);
       });
 
