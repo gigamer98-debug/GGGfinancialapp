@@ -815,6 +815,19 @@
       return 'Outros';
     }
 
+    function syncTypeWithCategory(tx) {
+      if (!tx) return false;
+      let changed = false;
+      if (tx.category === 'Transferência Interna' && tx.type !== 'transferencia_interna') {
+        tx.type = 'transferencia_interna';
+        changed = true;
+      } else if (tx.category === 'Pagamento de Fatura' && tx.type !== 'pagamento_fatura') {
+        tx.type = 'pagamento_fatura';
+        changed = true;
+      }
+      return changed;
+    }
+
     // =========================================================================
     // PERSISTENCE (ZEROED BY DEFAULT)
     // =========================================================================
@@ -835,6 +848,9 @@
           state.transactions.forEach(t => {
             if (combinedRx.test(t.category || '')) {
               t.category = subRx.test(t.description || '') ? 'Assinaturas' : 'Lazer';
+              migrated = true;
+            }
+            if (syncTypeWithCategory(t)) {
               migrated = true;
             }
           });
@@ -1220,7 +1236,9 @@
         if (existingHashes.has(uniqueHash)) {
           duplicatesCount++;
         } else {
-          validItems.push({ ...item, id: uid(), billingMonth: bm, hash: uniqueHash });
+          const newItem = { ...item, id: uid(), billingMonth: bm, hash: uniqueHash };
+          syncTypeWithCategory(newItem);
+          validItems.push(newItem);
         }
       }
 
@@ -1507,10 +1525,15 @@
         ? state.transactions
         : state.transactions.filter(t => getTxMonth(t) === selectedMonth);
 
-      const receitas = filtered.filter(t => t.type === 'receita');
-      const despesas = filtered.filter(t => t.type === 'despesa');
-      const pagFaturas = filtered.filter(t => t.type === 'pagamento_fatura');
-      const transfInternas = filtered.filter(t => t.type === 'transferencia_interna');
+      const pagFaturas = filtered.filter(t => t.type === 'pagamento_fatura' || t.category === 'Pagamento de Fatura');
+      const transfInternas = filtered.filter(t => t.type === 'transferencia_interna' || t.category === 'Transferência Interna');
+      const isExcludedFromTotals = (t) =>
+        t.type === 'pagamento_fatura' ||
+        t.type === 'transferencia_interna' ||
+        t.category === 'Pagamento de Fatura' ||
+        t.category === 'Transferência Interna';
+      const receitas = filtered.filter(t => t.type === 'receita' && !isExcludedFromTotals(t));
+      const despesas = filtered.filter(t => t.type === 'despesa' && !isExcludedFromTotals(t));
 
       const totalIncome = receitas.reduce((s, t) => s + t.amount, 0);
       const totalExpense = despesas.reduce((s, t) => s + t.amount, 0);
@@ -1627,6 +1650,7 @@
 
       const map = {};
       state.transactions.forEach(t => {
+        if (t.category === 'Transferência Interna' || t.category === 'Pagamento de Fatura') return;
         const m = getTxMonth(t);
         if (!map[m]) map[m] = { inc: 0, exp: 0 };
         if (t.type === 'receita') map[m].inc += t.amount;
@@ -1809,8 +1833,15 @@
       const tx = state.transactions.find(t => t.id === id);
       if (!tx) return;
       tx.category = cat;
+      const typeChanged = syncTypeWithCategory(tx);
       saveState();
-      showToast(`Categoria alterada para "${cat}".`, 'success');
+      if (typeChanged) renderTransactions();
+      showToast(
+        typeChanged
+          ? `Categoria alterada para "${cat}" e tipo ajustado para "${formatTypeLabel(tx.type)}".`
+          : `Categoria alterada para "${cat}".`,
+        'success'
+      );
     }
 
     function updateTxType(id, type) {
@@ -1838,6 +1869,7 @@
       state.transactions.forEach(t => {
         if (t.type !== 'pagamento_fatura' && t.type !== 'transferencia_interna' && normalizeText(t.description).includes(normalizeText(keyword))) {
           t.category = tx.category;
+          syncTypeWithCategory(t);
           count++;
         }
       });
@@ -1983,10 +2015,13 @@
       let updated = 0;
       state.transactions.forEach(t => {
         const nextCat = categorize(t.description, t.type);
+        let changed = false;
         if (nextCat !== t.category) {
           t.category = nextCat;
-          updated++;
+          changed = true;
         }
+        if (syncTypeWithCategory(t)) changed = true;
+        if (changed) updated++;
       });
       saveState();
       showToast(`Regras reaplicadas! ${updated} lançamento(s) atualizado(s).`, 'success');
@@ -2056,7 +2091,7 @@
       const origin = document.getElementById('m-origin').value;
       const category = document.getElementById('m-category').value;
 
-      state.transactions.push({
+      const newTx = {
         id: uid(),
         hash: hashStr(`${origin}|${date}|${description}|${amount}|${Date.now()}`),
         date,
@@ -2066,7 +2101,9 @@
         type,
         category,
         amount
-      });
+      };
+      syncTypeWithCategory(newTx);
+      state.transactions.push(newTx);
       saveState();
       closeManualModal();
       showToast('Lançamento adicionado!', 'success');
