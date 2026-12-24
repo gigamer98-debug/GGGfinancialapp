@@ -4271,6 +4271,8 @@
       const series = [];
       let cumFactor = 1;
       let cumFlow = 0;
+      let cumGainBrl = 0;
+      let hasAnyGain = false;
 
       // Track all brokers ever seen across months when viewing consolidated ('ALL')
       const allKnownBrokers = new Set();
@@ -4343,6 +4345,8 @@
           variationBrl = compEnd - compStart;
           variationPct = (variationBrl / compStart) * 100;
           monthGainBrl = compEnd - compStart - compFlow;
+          cumGainBrl += monthGainBrl;
+          hasAnyGain = true;
           const denom = compStart + 0.5 * compFlow;
           monthReturn = denom > 0 ? (monthGainBrl / denom) : 0;
           cumFactor *= (1 + monthReturn);
@@ -4366,6 +4370,7 @@
           variationBrl,
           variationPct,
           monthGainBrl,
+          cumGainBrl: hasAnyGain ? cumGainBrl : null,
           monthReturnPct: monthReturn !== null ? monthReturn * 100 : null,
           cumReturnPct: (cumFactor - 1) * 100,
           dividendsUsd: cur.dividendsUsd,
@@ -4595,7 +4600,10 @@
       const retCEl = document.getElementById('inv-kpi-ret-cum');
       retCEl.textContent = formatPctSigned(point.cumReturnPct);
       retCEl.className = `text-2xl font-bold ${point.cumReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-      document.getElementById('inv-kpi-ret-cum-sub').textContent = `Desde ${formatMonthLabel(series[0].month)} (${series.length} ${series.length === 1 ? 'mês' : 'meses'})`;
+      const cumGainTxt = point.cumGainBrl !== null
+        ? `Ganho líquido: ${point.cumGainBrl > 0 ? '+' : ''}${fmtM(point.cumGainBrl)} • `
+        : '';
+      document.getElementById('inv-kpi-ret-cum-sub').textContent = `${cumGainTxt}Desde ${formatMonthLabel(series[0].month)}`;
       document.getElementById('inv-months-badge').textContent = `${series.length} ${series.length === 1 ? 'mês' : 'meses'}`;
 
       // Charts & Monthly History
