@@ -696,7 +696,7 @@
             <div class="h-64 relative">
               <canvas id="inv-chart-evolution"></canvas>
             </div>
-            <div id="inv-evolution-monthly-strip" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1"></div>
+            <div id="inv-evolution-monthly-strip" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 pt-1"></div>
           </div>
 
           <div class="lg:col-span-5 bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
@@ -4536,6 +4536,7 @@
           netTotal: vEnd,
           prevNetTotal: hasComparable ? compStart : null,
           netFlow: flow,
+          compFlow: hasComparable ? compFlow : flow,
           cumFlow,
           variationBrl,
           variationPct,
@@ -4866,7 +4867,7 @@
         }
       });
 
-      // Render crisp monthly summary strip below the chart for instant readability
+      // Render crisp monthly summary strip below the chart separating Cash Flow vs. Asset Returns
       const stripEl = document.getElementById('inv-evolution-monthly-strip');
       if (stripEl) {
         stripEl.innerHTML = series.slice(-8).map(s => {
@@ -4876,11 +4877,39 @@
           const varCls = s.variationBrl !== null
             ? (s.variationBrl >= 0 ? 'text-emerald-400' : 'text-rose-400')
             : 'text-slate-500';
+
+          const flowVal = s.compFlow != null ? s.compFlow : (s.netFlow || 0);
+          const flowTxt = flowVal !== 0
+            ? `${flowVal > 0 ? '+' : ''}${fmtM(flowVal)}`
+            : fmtM(0);
+          const flowCls = flowVal > 0
+            ? 'text-cyan-300'
+            : (flowVal < 0 ? 'text-amber-300' : 'text-slate-400');
+
+          const gainTxt = s.monthGainBrl !== null
+            ? `${s.monthGainBrl > 0 ? '+' : ''}${fmtM(s.monthGainBrl)}`
+            : '—';
+          const gainCls = s.monthGainBrl !== null
+            ? (s.monthGainBrl >= 0 ? 'text-emerald-400' : 'text-rose-400')
+            : 'text-slate-500';
+
           return `
-            <div class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2">
-              <div class="text-[10px] font-medium uppercase tracking-wide text-slate-400">${formatMonthLabel(s.month)}</div>
-              <div class="text-xs font-bold text-white mt-0.5">${fmtM(s.netTotal)}</div>
-              <div class="text-[10px] ${varCls} mt-0.5">${varTxt}</div>
+            <div class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">${formatMonthLabel(s.month)}</span>
+                <span class="text-[10px] font-semibold ${varCls}" title="Variação total do patrimônio no mês">${varTxt}</span>
+              </div>
+              <div class="text-sm font-bold text-white mt-0.5">${fmtM(s.netTotal)}</div>
+              <div class="border-t border-[#122b20] mt-2 pt-1.5 space-y-1 text-[10px]">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-slate-400">Entradas/Saídas</span>
+                  <span class="font-medium ${flowCls}">${flowTxt}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-slate-400">Rendimento</span>
+                  <span class="font-medium ${gainCls}">${gainTxt}</span>
+                </div>
+              </div>
             </div>
           `;
         }).join('');
