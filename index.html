@@ -613,10 +613,14 @@
 
       <!-- Investment Dashboard Content -->
       <div id="inv-content" class="hidden space-y-6">
+        <!-- Data Gap Warning Strip (shown when a broker is missing in a month) -->
+        <div id="inv-gap-warning" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-2xl px-4 py-3 flex items-center gap-2.5 text-xs text-amber-200"></div>
+
         <!-- Offshore Dividends / FX Strip (shown when Avenue data is present in selected month) -->
         <div id="inv-offshore-strip" class="hidden bg-[#081812] border border-[#c9a84c]/30 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"></div>
-        <!-- 4 KPI Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+
+        <!-- 5 KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
             <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
               <span>PATRIMÔNIO LÍQUIDO</span>
@@ -632,7 +636,16 @@
               <i data-lucide="arrow-up-right" class="w-4 h-4 text-emerald-400"></i>
             </div>
             <p id="inv-kpi-var-brl" class="text-2xl font-bold text-white">R$ 0,00</p>
-            <p id="inv-kpi-var-sub" class="text-xs text-slate-400 mt-1">0,00% • Fluxo: R$ 0,00</p>
+            <p id="inv-kpi-var-sub" class="text-xs text-slate-400 mt-1">0,00% no mês</p>
+          </div>
+
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
+              <span>ENTRADAS E SAÍDAS</span>
+              <i data-lucide="arrow-left-right" class="w-4 h-4 text-[#e6c975]"></i>
+            </div>
+            <p id="inv-kpi-flow" class="text-2xl font-bold text-white">R$ 0,00</p>
+            <p id="inv-kpi-flow-sub" class="text-xs text-slate-400 mt-1">Acum. período: R$ 0,00</p>
           </div>
 
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
@@ -4254,25 +4267,80 @@
       const months = getSortedInvMonths(brokerFilter);
       const series = [];
       let cumFactor = 1;
+      let cumFlow = 0;
+
+      // Track all brokers ever seen across months when viewing consolidated ('ALL')
+      const allKnownBrokers = new Set();
+      if (brokerFilter === 'ALL') {
+        months.forEach(m => {
+          const snap = invState.snapshots[m];
+          if (snap && snap.brokers) Object.keys(snap.brokers).forEach(bk => allKnownBrokers.add(bk));
+        });
+      }
 
       for (let i = 0; i < months.length; i++) {
         const m = months[i];
+        const prevMonth = i > 0 ? months[i - 1] : null;
         const cur = getBrokerDataForMonth(m, brokerFilter, curr);
-        const prev = i > 0 ? series[i - 1] : null;
         const vEnd = cur.netTotal;
-        const vStart = prev ? prev.netTotal : cur.prevNetTotal;
         const flow = cur.netFlow;
+        cumFlow += flow;
+
+        // Gap-safe per-broker comparison so missing broker snapshots in a month never distort returns
+        let compStart = 0;
+        let compEnd = 0;
+        let compFlow = 0;
+        let hasComparable = false;
+        const gapNotes = [];
+
+        for (const bk of cur.brokerKeys) {
+          const curBk = getBrokerDataForMonth(m, bk, curr);
+          const prevBk = prevMonth ? getBrokerDataForMonth(prevMonth, bk, curr) : null;
+          let bkStart = null;
+
+          if (prevBk && prevBk.netTotal > 0) {
+            bkStart = prevBk.netTotal;
+          } else if (curBk.prevNetTotal !== null && curBk.prevNetTotal > 0) {
+            // Use broker PDF's own opening/previous-month balance when previous snapshot wasn't imported
+            bkStart = curBk.prevNetTotal;
+          } else {
+            gapNotes.push(`${bk} sem saldo anterior em ${formatMonthLabel(m)} (desconsiderada da rentabilidade deste mês)`);
+          }
+
+          if (bkStart !== null && bkStart > 0) {
+            compStart += bkStart;
+            compEnd += curBk.netTotal;
+            compFlow += curBk.netFlow;
+            hasComparable = true;
+          }
+        }
+
+        // Detect brokers that were present in previous month but missing in current month
+        const missingBrokers = [];
+        if (brokerFilter === 'ALL' && prevMonth) {
+          const prevSnap = invState.snapshots[prevMonth];
+          if (prevSnap && prevSnap.brokers) {
+            for (const bk of Object.keys(prevSnap.brokers)) {
+              if (!cur.brokerKeys.includes(bk)) {
+                missingBrokers.push(bk);
+              }
+            }
+          }
+        }
+        if (missingBrokers.length) {
+          gapNotes.push(`${missingBrokers.join(', ')} presente(s) em ${formatMonthLabel(prevMonth)} mas ausente(s) em ${formatMonthLabel(m)} — rentabilidade calculada apenas sobre corretoras com base completa`);
+        }
 
         let monthReturn = null;
         let monthGainBrl = null;
         let variationBrl = null;
         let variationPct = null;
 
-        if (vStart !== null && vStart !== undefined && vStart > 0) {
-          variationBrl = vEnd - vStart;
-          variationPct = (variationBrl / vStart) * 100;
-          monthGainBrl = vEnd - vStart - flow;
-          const denom = vStart + 0.5 * flow;
+        if (hasComparable && compStart > 0) {
+          variationBrl = compEnd - compStart;
+          variationPct = (variationBrl / compStart) * 100;
+          monthGainBrl = compEnd - compStart - compFlow;
+          const denom = compStart + 0.5 * compFlow;
           monthReturn = denom > 0 ? (monthGainBrl / denom) : 0;
           cumFactor *= (1 + monthReturn);
         }
@@ -4289,8 +4357,9 @@
           currency: curr,
           grossTotal: cur.grossTotal,
           netTotal: vEnd,
-          prevNetTotal: vStart,
+          prevNetTotal: hasComparable ? compStart : null,
           netFlow: flow,
+          cumFlow,
           variationBrl,
           variationPct,
           monthGainBrl,
@@ -4298,6 +4367,8 @@
           cumReturnPct: (cumFactor - 1) * 100,
           dividendsUsd: cur.dividendsUsd,
           fxRate: cur.fxRate,
+          missingBrokers,
+          gapNotes,
           byClass,
           assets: cur.assets
         });
@@ -4415,13 +4486,20 @@
       const sel = document.getElementById('inv-month-select');
       const series = computePortfolioSeries(broker);
       const offshoreStrip = document.getElementById('inv-offshore-strip');
+      const gapWarnEl = document.getElementById('inv-gap-warning');
 
       if (!series.length) {
         if (offshoreStrip) offshoreStrip.classList.add('hidden');
+        if (gapWarnEl) gapWarnEl.classList.add('hidden');
         document.getElementById('inv-kpi-net').textContent = fmtM(0);
         document.getElementById('inv-kpi-gross').textContent = `Sem dados para ${broker}`;
         document.getElementById('inv-kpi-var-brl').textContent = '—';
         document.getElementById('inv-kpi-var-sub').textContent = 'Importe um extrato desta corretora';
+        const flowElEmpty = document.getElementById('inv-kpi-flow');
+        if (flowElEmpty) {
+          flowElEmpty.textContent = fmtM(0);
+          document.getElementById('inv-kpi-flow-sub').textContent = 'Sem movimentações';
+        }
         document.getElementById('inv-kpi-ret-month').textContent = '—';
         document.getElementById('inv-kpi-ret-month-sub').textContent = 'Modified Dietz';
         document.getElementById('inv-kpi-ret-cum').textContent = '—';
@@ -4436,6 +4514,16 @@
       }
       const selectedMonth = sel.value || series[series.length - 1].month;
       const point = series.find(s => s.month === selectedMonth) || series[series.length - 1];
+
+      // Data Gap Warning Strip
+      if (gapWarnEl) {
+        if (point.gapNotes && point.gapNotes.length) {
+          gapWarnEl.classList.remove('hidden');
+          gapWarnEl.innerHTML = `<i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0"></i><span><strong>Validação de lacunas:</strong> ${point.gapNotes.join(' • ')}</span>`;
+        } else {
+          gapWarnEl.classList.add('hidden');
+        }
+      }
 
       // Offshore FX & Dividends Strip (when Avenue is present in this month)
       if (offshoreStrip) {
@@ -4462,7 +4550,7 @@
         }
       }
 
-      // 4 KPI Cards
+      // 5 KPI Cards
       const taxesProvisioned = Math.max(0, point.grossTotal - point.netTotal);
       document.getElementById('inv-kpi-net').textContent = fmtM(point.netTotal);
       document.getElementById('inv-kpi-gross').textContent = curr === 'USD'
@@ -4473,11 +4561,21 @@
       if (point.variationBrl !== null) {
         varEl.textContent = (point.variationBrl > 0 ? '+' : '') + fmtM(point.variationBrl);
         varEl.className = `text-2xl font-bold ${point.variationBrl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-        document.getElementById('inv-kpi-var-sub').textContent = `${formatPctSigned(point.variationPct)} • Fluxo: ${(point.netFlow > 0 ? '+' : '') + fmtM(point.netFlow)}`;
+        document.getElementById('inv-kpi-var-sub').textContent = `${formatPctSigned(point.variationPct)} sobre mês anterior`;
       } else {
         varEl.textContent = '—';
         varEl.className = 'text-2xl font-bold text-slate-300';
-        document.getElementById('inv-kpi-var-sub').textContent = `1º mês • Fluxo: ${(point.netFlow > 0 ? '+' : '') + fmtM(point.netFlow)}`;
+        document.getElementById('inv-kpi-var-sub').textContent = 'Base inicial do período';
+      }
+
+      const flowEl = document.getElementById('inv-kpi-flow');
+      if (flowEl) {
+        const fVal = point.netFlow || 0;
+        const cFlow = point.cumFlow || 0;
+        flowEl.textContent = fVal !== 0 ? `${fVal > 0 ? '+' : ''}${fmtM(fVal)}` : fmtM(0);
+        flowEl.className = `text-2xl font-bold ${fVal > 0 ? 'text-emerald-400' : (fVal < 0 ? 'text-rose-400' : 'text-slate-200')}`;
+        const flowKind = fVal > 0 ? 'Aporte líquido' : (fVal < 0 ? 'Retirada líquida' : 'Sem aportes/saídas');
+        document.getElementById('inv-kpi-flow-sub').textContent = `${flowKind} • Acum: ${cFlow > 0 ? '+' : ''}${fmtM(cFlow)}`;
       }
 
       const retMEl = document.getElementById('inv-kpi-ret-month');
