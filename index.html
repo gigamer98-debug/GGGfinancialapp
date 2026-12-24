@@ -115,7 +115,7 @@
       <nav class="flex items-center gap-1 bg-[#081812] p-1 rounded-xl border border-[#122b20] overflow-x-auto max-w-full">
         <button data-tab="dashboard" class="tab-btn px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-          <span>Dashboard</span>
+          <span>Despesas</span>
         </button>
         <button data-tab="transactions" class="tab-btn px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="list" class="w-4 h-4"></i>
@@ -390,46 +390,96 @@
     <section id="tab-import" class="tab-section hidden space-y-6">
       <div>
         <h2 class="text-2xl font-bold text-white tracking-tight">Importar Extratos & Regras</h2>
-        <p class="text-sm text-slate-400 mt-0.5">Leitura automática para Conta Itaú (.xls/.xlsx), Cartão Itaú (.xlsx) e Cartão BTG (.xlsx).</p>
+        <p class="text-sm text-slate-400 mt-0.5">Central de importação separada por módulo: extratos de gastos à esquerda e extratos de investimentos à direita.</p>
       </div>
 
-      <!-- Upload Dropzone Card -->
-      <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-6 space-y-5">
-        <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-[#040d09]/60 rounded-2xl p-8 text-center transition cursor-pointer">
-          <input type="file" id="file-input" class="hidden" multiple accept=".xls,.xlsx,.csv" />
-          <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-3">
-            <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+      <!-- Dual-Column Upload Modules: Left = Gastos | Right = Investimentos -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <!-- LEFT MODULE: EXTRATOS DE GASTOS -->
+        <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-6 space-y-5">
+          <div class="flex items-center justify-between gap-3 pb-3 border-b border-[#122b20]">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                <i data-lucide="wallet" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">Importar Extratos de Gastos</h3>
+                <p class="text-[11px] text-slate-400">Conta Corrente Itaú, Cartão Itaú e Cartão BTG</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold uppercase tracking-wide shrink-0">Despesas</span>
           </div>
-          <p class="text-sm font-semibold text-white">Arraste um ou vários extratos aqui, ou clique para selecionar</p>
-          <p class="text-xs text-slate-400 mt-1">Detecta automaticamente: <span class="text-slate-300">Conta Corrente Itaú</span>, <span class="text-slate-300">Fatura Cartão Itaú</span>, <span class="text-slate-300">Fatura Cartão BTG</span> ou CSV genérico.</p>
-        </div>
 
-        <!-- Encrypted File Friendly Alert -->
-        <div id="encrypted-alert" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex items-start gap-3">
-          <i data-lucide="lock" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
-          <div class="text-xs text-amber-100 space-y-1">
-            <p class="font-semibold text-amber-300 text-sm">Arquivo protegido por senha detectado (<span id="encrypted-filename"></span>)</p>
-            <p>As faturas do <strong>BTG</strong> costumam vir criptografadas por padrão. Para importar:</p>
-            <ol class="list-decimal list-inside text-amber-200/90 space-y-0.5">
-              <li>Abra o arquivo no Excel com a sua senha.</li>
-              <li>Vá em <strong>Arquivo &gt; Informações &gt; Proteger Pasta de Trabalho &gt; Criptografar com Senha</strong>, apague a senha e clique em OK.</li>
-              <li>Salve o arquivo e arraste-o aqui novamente.</li>
-            </ol>
+          <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-[#040d09]/60 rounded-2xl p-7 text-center transition cursor-pointer">
+            <input type="file" id="file-input" class="hidden" multiple accept=".xls,.xlsx,.csv" />
+            <div class="w-11 h-11 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="upload-cloud" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-semibold text-white">Arraste extratos de gastos aqui, ou clique</p>
+            <p class="text-xs text-slate-400 mt-1">Suporta <span class="text-slate-300 font-medium">.XLS, .XLSX e .CSV</span> (Conta Itaú, Cartão Itaú, Cartão BTG).</p>
           </div>
-        </div>
 
-        <!-- Multi-File Preview Area -->
-        <div id="import-preview-container" class="hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="font-semibold text-white text-sm">Pré-visualização da Importação</h3>
-            <div class="flex items-center gap-2">
-              <button onclick="cancelImport()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Cancelar</button>
-              <button onclick="confirmImport()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-600/20">Confirmar Importação</button>
+          <!-- Encrypted File Friendly Alert -->
+          <div id="encrypted-alert" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex items-start gap-3">
+            <i data-lucide="lock" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+            <div class="text-xs text-amber-100 space-y-1">
+              <p class="font-semibold text-amber-300 text-sm">Arquivo protegido por senha detectado (<span id="encrypted-filename"></span>)</p>
+              <p>As faturas do <strong>BTG</strong> costumam vir criptografadas por padrão. Para importar:</p>
+              <ol class="list-decimal list-inside text-amber-200/90 space-y-0.5">
+                <li>Abra o arquivo no Excel com a sua senha.</li>
+                <li>Vá em <strong>Arquivo &gt; Informações &gt; Proteger Pasta de Trabalho &gt; Criptografar com Senha</strong>, apague a senha e clique em OK.</li>
+                <li>Salve o arquivo e arraste-o aqui novamente.</li>
+              </ol>
             </div>
           </div>
-          <!-- Overall Import Preview Totals Summary -->
-          <div id="import-preview-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
-          <div id="import-files-list" class="space-y-4"></div>
+
+          <!-- Multi-File Preview Area (Gastos) -->
+          <div id="import-preview-container" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3 class="font-semibold text-white text-sm">Pré-visualização da Importação</h3>
+              <div class="flex items-center gap-2">
+                <button onclick="cancelImport()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Cancelar</button>
+                <button onclick="confirmImport()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-600/20">Confirmar Importação</button>
+              </div>
+            </div>
+            <!-- Overall Import Preview Totals Summary -->
+            <div id="import-preview-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+            <div id="import-files-list" class="space-y-4"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT MODULE: EXTRATOS DE INVESTIMENTOS -->
+        <div class="bg-[#081812] border border-emerald-600/35 rounded-2xl p-6 space-y-5">
+          <div class="flex items-center justify-between gap-3 pb-3 border-b border-[#122b20]">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-emerald-600/25 border border-emerald-400/35 text-emerald-300 flex items-center justify-center shrink-0">
+                <i data-lucide="landmark" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">Importar Extratos de Investimentos</h3>
+                <p class="text-[11px] text-slate-400">Extrato Mensal BTG Pactual • Avenue & Clear em breve</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-[#c9a84c]/15 text-[#e6c975] border border-[#c9a84c]/30 text-[10px] font-semibold uppercase tracking-wide shrink-0">Patrimônio</span>
+          </div>
+
+          <div id="inv-import-dropzone" class="border-2 border-dashed border-emerald-700/70 hover:border-emerald-400 bg-[#040d09]/60 rounded-2xl p-7 text-center transition cursor-pointer">
+            <input type="file" id="inv-import-pdf-input" class="hidden" accept=".pdf" />
+            <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="file-up" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-semibold text-white">Arraste o PDF de investimentos aqui, ou clique</p>
+            <p class="text-xs text-slate-400 mt-1">Suporta <span class="text-slate-300 font-medium">.PDF</span> — Extrato Mensal consolidado <strong>BTG Pactual</strong> com pré-visualização e validação cruzada.</p>
+          </div>
+
+          <!-- Compact Investment Snapshots History inside Right Column -->
+          <div class="space-y-2.5 pt-1">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-semibold text-slate-200 uppercase tracking-wide">Extratos de Investimentos Importados</h4>
+              <button onclick="switchTab('investments')" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-medium">Abrir Dashboard &rarr;</button>
+            </div>
+            <div id="inv-import-snapshots-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+          </div>
         </div>
       </div>
 
@@ -1792,7 +1842,7 @@
 
       if (tab === 'dashboard') { populateDashboardMonths(); renderDashboard(); }
       if (tab === 'transactions') { populateTransactionFilters(); renderTransactions(); }
-      if (tab === 'import') { renderUploadHistory(); renderRules(); }
+      if (tab === 'import') { renderUploadHistory(); renderInvSnapshotsList(); renderRules(); }
       if (tab === 'investments') { populateInvMonths(); renderInvestmentsDashboard(); }
       lucide.createIcons();
     }
@@ -3245,8 +3295,10 @@
         console.error('Erro ao ler PDF BTG:', err);
         showToast(`Erro ao processar PDF: ${err.message || 'verifique o arquivo.'}`, 'error');
       } finally {
-        const inp = document.getElementById('inv-pdf-input');
-        if (inp) inp.value = '';
+        const inp1 = document.getElementById('inv-pdf-input');
+        const inp2 = document.getElementById('inv-import-pdf-input');
+        if (inp1) inp1.value = '';
+        if (inp2) inp2.value = '';
       }
     }
 
@@ -3445,7 +3497,9 @@
       closeInvPreviewModal();
       populateInvMonths(month);
       renderInvestmentsDashboard();
+      renderInvSnapshotsList();
       showToast(`Extrato ${broker} (${formatMonthLabel(month)}) importado com ${taggedAssets.length} ativo(s)!`, 'success');
+      if (currentTab !== 'investments') switchTab('investments');
     }
 
     // --- Portfolio Analytics & Modified Dietz Calculations ---
@@ -3965,6 +4019,7 @@
 
     function renderInvSnapshotsList() {
       const listEl = document.getElementById('inv-snapshots-list');
+      const importListEl = document.getElementById('inv-import-snapshots-list');
       const months = getSortedInvMonths('ALL').reverse();
       const rows = [];
       for (const m of months) {
@@ -3974,10 +4029,12 @@
         }
       }
       if (!rows.length) {
-        listEl.innerHTML = `<p class="text-xs text-slate-500 italic">Nenhum snapshot importado.</p>`;
+        const emptyHtml = `<p class="text-xs text-slate-500 italic">Nenhum extrato de investimento importado ainda.</p>`;
+        if (listEl) listEl.innerHTML = emptyHtml;
+        if (importListEl) importListEl.innerHTML = emptyHtml;
         return;
       }
-      listEl.innerHTML = rows.map(({ month, broker, bd }) => {
+      const html = rows.map(({ month, broker, bd }) => {
         const sumNet = (bd.assets || []).reduce((s, a) => s + (a.netValue || 0), 0);
         return `
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#040d09] border border-[#122b20] rounded-xl px-4 py-3">
@@ -4004,6 +4061,8 @@
           </div>
         `;
       }).join('');
+      if (listEl) listEl.innerHTML = html;
+      if (importListEl) importListEl.innerHTML = html;
       lucide.createIcons();
     }
 
@@ -4051,27 +4110,32 @@
         closeConfirmModal();
       });
 
-      // Investments PDF input & dropzone
+      // Investments PDF input & dropzones (Investments tab + Importar & Regras tab)
       const invPdfInput = document.getElementById('inv-pdf-input');
       const invDropzone = document.getElementById('inv-dropzone');
-      if (invPdfInput) {
-        invPdfInput.addEventListener('change', e => handleInvPdfUpload(e.target.files));
-      }
-      if (invDropzone) {
-        invDropzone.addEventListener('click', () => invPdfInput && invPdfInput.click());
-        invDropzone.addEventListener('dragover', e => {
-          e.preventDefault();
-          invDropzone.classList.add('border-emerald-500', 'bg-emerald-500/5');
-        });
-        invDropzone.addEventListener('dragleave', () => {
-          invDropzone.classList.remove('border-emerald-500', 'bg-emerald-500/5');
-        });
-        invDropzone.addEventListener('drop', e => {
-          e.preventDefault();
-          invDropzone.classList.remove('border-emerald-500', 'bg-emerald-500/5');
-          if (e.dataTransfer.files.length) handleInvPdfUpload(e.dataTransfer.files);
-        });
-      }
+      const invImportPdfInput = document.getElementById('inv-import-pdf-input');
+      const invImportDropzone = document.getElementById('inv-import-dropzone');
+
+      const bindInvDropzone = (dz, inp) => {
+        if (inp) inp.addEventListener('change', e => handleInvPdfUpload(e.target.files));
+        if (dz) {
+          dz.addEventListener('click', () => inp && inp.click());
+          dz.addEventListener('dragover', e => {
+            e.preventDefault();
+            dz.classList.add('border-emerald-500', 'bg-emerald-500/5');
+          });
+          dz.addEventListener('dragleave', () => {
+            dz.classList.remove('border-emerald-500', 'bg-emerald-500/5');
+          });
+          dz.addEventListener('drop', e => {
+            e.preventDefault();
+            dz.classList.remove('border-emerald-500', 'bg-emerald-500/5');
+            if (e.dataTransfer.files.length) handleInvPdfUpload(e.dataTransfer.files);
+          });
+        }
+      };
+      bindInvDropzone(invDropzone, invPdfInput);
+      bindInvDropzone(invImportDropzone, invImportPdfInput);
       const prevMonthEl = document.getElementById('inv-prev-month');
       const prevBrokerEl = document.getElementById('inv-prev-broker');
       if (prevMonthEl) prevMonthEl.addEventListener('change', renderInvPreviewModalContent);
