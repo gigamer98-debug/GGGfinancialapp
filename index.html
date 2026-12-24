@@ -650,13 +650,17 @@
         <!-- Charts Row 1: Evolution + Allocation -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div class="lg:col-span-7 bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
-            <div>
-              <h3 class="font-semibold text-white">Evolução Patrimonial</h3>
-              <p class="text-xs text-slate-400">Patrimônio líquido mês a mês empilhado por classe de ativo</p>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-semibold text-white">Evolução Patrimonial</h3>
+                <p class="text-xs text-slate-400">Patrimônio líquido mês a mês empilhado por classe de ativo</p>
+              </div>
+              <span class="text-[11px] text-emerald-300 font-medium">Total exibido sobre cada mês</span>
             </div>
-            <div class="h-72 relative">
+            <div class="h-64 relative">
               <canvas id="inv-chart-evolution"></canvas>
             </div>
+            <div id="inv-evolution-monthly-strip" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1"></div>
           </div>
 
           <div class="lg:col-span-5 bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
@@ -688,6 +692,32 @@
           </div>
           <div class="h-64 relative">
             <canvas id="inv-chart-return"></canvas>
+          </div>
+        </div>
+
+        <!-- Rentabilidade por Classe (Mês, 12M, ITD) -->
+        <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-semibold text-white">Rentabilidade por Classe de Ativo</h3>
+              <p class="text-xs text-slate-400">Desempenho consolidado de cada classe no mês selecionado, nos últimos 12 meses e desde o início (ITD).</p>
+            </div>
+            <span id="inv-class-ret-period" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-medium">—</span>
+          </div>
+          <div class="overflow-x-auto border border-[#122b20] rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-[#040d09] text-slate-400 uppercase border-b border-[#122b20]">
+                <tr>
+                  <th class="py-3 px-3">Classe</th>
+                  <th class="py-3 px-3 text-right">Saldo Líquido</th>
+                  <th class="py-3 px-3 text-right">% Carteira</th>
+                  <th class="py-3 px-3 text-right">No Mês</th>
+                  <th class="py-3 px-3 text-right">Últimos 12 Meses</th>
+                  <th class="py-3 px-3 text-right">ITD (Desde o Início)</th>
+                </tr>
+              </thead>
+              <tbody id="inv-class-returns-tbody" class="divide-y divide-[#122b20]"></tbody>
+            </table>
           </div>
         </div>
 
@@ -731,22 +761,6 @@
               <tbody id="inv-assets-tbody" class="divide-y divide-[#122b20]"></tbody>
             </table>
           </div>
-        </div>
-
-        <!-- Imported Snapshots Manager -->
-        <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="font-semibold text-white">Snapshots Mensais Importados</h3>
-              <p class="text-xs text-slate-400">Ajuste o fluxo externo líquido de um mês ou remova o snapshot de uma corretora específica sem afetar o restante.</p>
-            </div>
-            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-medium cursor-pointer transition">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-              Importar outro PDF
-              <input type="file" accept=".pdf" onchange="handleInvPdfUpload(event.target.files)" class="hidden" />
-            </label>
-          </div>
-          <div id="inv-snapshots-list" class="space-y-2"></div>
         </div>
       </div>
     </section>
@@ -3764,7 +3778,8 @@
       renderInvAllocationChart(point);
       renderInvReturnChart(series);
 
-      // Table & Snapshots
+      // Class Returns Table (Mês, 12M, ITD), Assets Table & Snapshots
+      renderInvClassReturnsTable(series, selectedMonth, broker);
       renderInvAssetsTable();
       renderInvSnapshotsList();
       lucide.createIcons();
@@ -3797,11 +3812,38 @@
         order: 1
       });
 
+      const barTotalsLabelPlugin = {
+        id: 'barTotalsLabel',
+        afterDatasetsDraw(chart) {
+          const lineIdx = chart.data.datasets.length - 1;
+          const meta = chart.getDatasetMeta(lineIdx);
+          if (!meta || !meta.data) return;
+          const { ctx: c } = chart;
+          c.save();
+          c.font = '600 11px Inter, system-ui, sans-serif';
+          c.fillStyle = '#e8f5ef';
+          c.textAlign = 'center';
+          c.textBaseline = 'bottom';
+          meta.data.forEach((pt, idx) => {
+            const val = series[idx] ? series[idx].netTotal : 0;
+            const txt = series.length <= 6
+              ? formatBRL(val)
+              : ('R$ ' + (val / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'k');
+            c.fillText(txt, pt.x, pt.y - 10);
+          });
+          c.restore();
+        }
+      };
+
+      const maxNet = Math.max(...series.map(s => s.netTotal || 0), 1);
+
       invCharts.evolution = new Chart(ctx, {
         data: { labels, datasets },
+        plugins: [barTotalsLabelPlugin],
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { top: 22 } },
           plugins: {
             legend: { labels: { color: '#8ea89a', font: { size: 11 }, boxWidth: 10 } },
             tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${formatBRL(c.raw)}` } }
@@ -3810,12 +3852,192 @@
             x: { stacked: true, grid: { display: false }, ticks: { color: '#8ea89a' } },
             y: {
               stacked: true,
+              suggestedMax: maxNet * 1.15,
               grid: { color: 'rgba(142, 168, 154, 0.08)' },
               ticks: { color: '#8ea89a', callback: v => 'R$ ' + (v / 1000).toFixed(0) + 'k' }
             }
           }
         }
       });
+
+      // Render crisp monthly summary strip below the chart for instant readability
+      const stripEl = document.getElementById('inv-evolution-monthly-strip');
+      if (stripEl) {
+        stripEl.innerHTML = series.slice(-8).map(s => {
+          const varTxt = s.variationBrl !== null
+            ? `${s.variationBrl > 0 ? '+' : ''}${formatBRL(s.variationBrl)}`
+            : 'Base inicial';
+          const varCls = s.variationBrl !== null
+            ? (s.variationBrl >= 0 ? 'text-emerald-400' : 'text-rose-400')
+            : 'text-slate-500';
+          return `
+            <div class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2">
+              <div class="text-[10px] font-medium uppercase tracking-wide text-slate-400">${formatMonthLabel(s.month)}</div>
+              <div class="text-xs font-bold text-white mt-0.5">${formatBRL(s.netTotal)}</div>
+              <div class="text-[10px] ${varCls} mt-0.5">${varTxt}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function computeClassMonthlyReturn(cls, month, prevMonth, brokerFilter) {
+      const curData = getBrokerDataForMonth(month, brokerFilter);
+      const curAssets = curData.assets.filter(a => (a.assetClass || 'Renda Fixa') === cls);
+      const curTotal = curAssets.reduce((s, a) => s + (a.netValue || 0), 0);
+      const prevData = prevMonth ? getBrokerDataForMonth(prevMonth, brokerFilter) : null;
+      const prevAssets = prevData ? prevData.assets.filter(a => (a.assetClass || 'Renda Fixa') === cls) : [];
+      const prevTotal = prevAssets.reduce((s, a) => s + (a.netValue || 0), 0);
+
+      let weightedRetNum = 0;
+      let weightedRetDen = 0;
+      let totalGainBrl = 0;
+      let hasAssetGain = false;
+
+      for (const a of curAssets) {
+        const aFlow = Number(a.manualFlow) || 0;
+        const pAsset = prevAssets.find(x => x.id === a.id);
+        const basePrev = pAsset ? pAsset.netValue : (a.prevNetValue != null ? Number(a.prevNetValue) : null);
+
+        let rPct = null;
+        let gain = null;
+        if (a.monthReturnPct != null && aFlow === 0) {
+          rPct = Number(a.monthReturnPct);
+        }
+        if (basePrev !== null && basePrev > 0) {
+          gain = a.netValue - basePrev - aFlow;
+          if (rPct === null) {
+            const denom = basePrev + 0.5 * aFlow;
+            rPct = denom > 0 ? (gain / denom) * 100 : 0;
+          }
+        } else if (a.nominalVariation != null && aFlow === 0) {
+          gain = Number(a.nominalVariation);
+        }
+
+        if (gain !== null) {
+          totalGainBrl += gain;
+          hasAssetGain = true;
+        }
+        if (rPct !== null) {
+          const w = (basePrev !== null && basePrev > 0) ? basePrev : (a.netValue || 0);
+          if (w > 0) {
+            weightedRetNum += w * rPct;
+            weightedRetDen += w;
+          }
+        }
+      }
+
+      if (weightedRetDen > 0) {
+        return {
+          returnPct: weightedRetNum / weightedRetDen,
+          gainBrl: hasAssetGain ? totalGainBrl : null,
+          netTotal: curTotal
+        };
+      }
+
+      // Fallback: class-level comparison against previous month
+      if (prevTotal > 0 && curTotal > 0) {
+        const classFlow = curAssets.reduce((s, a) => s + (Number(a.manualFlow) || 0), 0);
+        const gain = curTotal - prevTotal - classFlow;
+        const denom = prevTotal + 0.5 * classFlow;
+        return {
+          returnPct: denom > 0 ? (gain / denom) * 100 : 0,
+          gainBrl: gain,
+          netTotal: curTotal
+        };
+      }
+
+      return { returnPct: null, gainBrl: hasAssetGain ? totalGainBrl : null, netTotal: curTotal };
+    }
+
+    function renderInvClassReturnsTable(series, selectedMonth, brokerFilter) {
+      const tbody = document.getElementById('inv-class-returns-tbody');
+      const periodEl = document.getElementById('inv-class-ret-period');
+      if (!tbody) return;
+
+      const idxSel = series.findIndex(s => s.month === selectedMonth);
+      const upto = idxSel >= 0 ? series.slice(0, idxSel + 1) : series;
+      const last12 = upto.slice(-12);
+      const curPoint = upto[upto.length - 1];
+      const totalNet = curPoint ? curPoint.netTotal : 0;
+
+      if (periodEl && curPoint) {
+        periodEl.textContent = `Ref: ${formatMonthLabel(curPoint.month)} • Janela ITD: ${upto.length} ${upto.length === 1 ? 'mês' : 'meses'}`;
+      }
+
+      const chainReturns = (list) => {
+        let factor = 1;
+        let count = 0;
+        for (const r of list) {
+          if (r !== null && r !== undefined && !isNaN(r)) {
+            factor *= (1 + r / 100);
+            count++;
+          }
+        }
+        return count > 0 ? { pct: (factor - 1) * 100, count } : { pct: null, count: 0 };
+      };
+
+      const rowsHtml = INV_CLASS_ORDER.map(cls => {
+        const monthlyResults = upto.map((s, idx) =>
+          computeClassMonthlyReturn(cls, s.month, idx > 0 ? upto[idx - 1].month : null, brokerFilter)
+        );
+        const curRes = monthlyResults[monthlyResults.length - 1] || { returnPct: null, gainBrl: null, netTotal: 0 };
+        const pctCart = totalNet > 0 ? (curRes.netTotal / totalNet) * 100 : 0;
+
+        const ret12 = chainReturns(monthlyResults.slice(-12).map(x => x.returnPct));
+        const retItd = chainReturns(monthlyResults.map(x => x.returnPct));
+
+        const fmtCell = (val, subText = '') => {
+          if (val === null || val === undefined || isNaN(val)) return `<span class="text-slate-500">—</span>`;
+          const c = val >= 0 ? 'text-emerald-400' : 'text-rose-400';
+          return `<div class="font-semibold ${c}">${formatPctSigned(val)}</div>${subText ? `<div class="text-[10px] text-slate-400">${subText}</div>` : ''}`;
+        };
+
+        const monthSub = curRes.gainBrl !== null ? `${curRes.gainBrl > 0 ? '+' : ''}${formatBRL(curRes.gainBrl)}` : '';
+        const w12Sub = ret12.count > 0 && ret12.count < 12 ? `${ret12.count}m` : '';
+        const itdSub = retItd.count > 0 ? `${retItd.count}m` : '';
+
+        return `
+          <tr class="hover:bg-slate-800/30 transition">
+            <td class="py-3 px-3 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${INV_CLASS_COLORS[cls]}"></span>
+                <span class="font-medium text-slate-100">${cls}</span>
+              </div>
+            </td>
+            <td class="py-3 px-3 text-right font-semibold text-white whitespace-nowrap">${formatBRL(curRes.netTotal)}</td>
+            <td class="py-3 px-3 text-right text-slate-300 whitespace-nowrap">${pctCart.toFixed(1)}%</td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">${fmtCell(curRes.returnPct, monthSub)}</td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">${fmtCell(ret12.pct, w12Sub)}</td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">${fmtCell(retItd.pct, itdSub)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Total Portfolio Row (using portfolio Modified Dietz)
+      const port12 = chainReturns(last12.map(s => s.monthReturnPct));
+      const portItd = chainReturns(upto.map(s => s.monthReturnPct));
+      const fmtTotal = (val, subText = '') => {
+        if (val === null || val === undefined || isNaN(val)) return `<span class="text-slate-500">—</span>`;
+        const c = val >= 0 ? 'text-emerald-400' : 'text-rose-400';
+        return `<div class="font-bold ${c}">${formatPctSigned(val)}</div>${subText ? `<div class="text-[10px] text-slate-400">${subText}</div>` : ''}`;
+      };
+      const curGainSub = curPoint && curPoint.monthGainBrl !== null
+        ? `${curPoint.monthGainBrl > 0 ? '+' : ''}${formatBRL(curPoint.monthGainBrl)}`
+        : '';
+
+      const totalRowHtml = `
+        <tr class="bg-[#040d09]/90 border-t-2 border-emerald-600/40">
+          <td class="py-3 px-3 font-bold text-white whitespace-nowrap">Total da Carteira</td>
+          <td class="py-3 px-3 text-right font-bold text-white whitespace-nowrap">${formatBRL(totalNet)}</td>
+          <td class="py-3 px-3 text-right font-bold text-slate-200 whitespace-nowrap">100,0%</td>
+          <td class="py-3 px-3 text-right whitespace-nowrap">${fmtTotal(curPoint ? curPoint.monthReturnPct : null, curGainSub)}</td>
+          <td class="py-3 px-3 text-right whitespace-nowrap">${fmtTotal(port12.pct, port12.count > 0 && port12.count < 12 ? `${port12.count}m` : '')}</td>
+          <td class="py-3 px-3 text-right whitespace-nowrap">${fmtTotal(portItd.pct, portItd.count > 0 ? `${portItd.count}m` : '')}</td>
+        </tr>
+      `;
+
+      tbody.innerHTML = rowsHtml + totalRowHtml;
     }
 
     function renderInvAllocationChart(point) {
@@ -4013,7 +4235,7 @@
       asset.manualFlow = parseFloat(document.getElementById('inv-af-value').value) || 0;
       saveInvState();
       closeAssetFlowModal();
-      renderInvAssetsTable();
+      renderInvestmentsDashboard();
       showToast('Fluxo do ativo atualizado!', 'success');
     }
 
