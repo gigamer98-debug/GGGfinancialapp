@@ -182,8 +182,8 @@
 
       <!-- Dashboard Content Wrapper -->
       <div id="dash-content" class="space-y-6">
-        <!-- 4 Main KPI Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 5 Main KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
             <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
               <span>RECEITAS DO PERÍODO</span>
@@ -218,6 +218,15 @@
             </div>
             <p id="kpi-savings" class="text-2xl font-bold text-white">0,0%</p>
             <p id="kpi-savings-sub" class="text-xs text-slate-500 mt-1">Da receita total</p>
+          </div>
+
+          <div onclick="jumpToFilteredType('aporte_investimento')" title="Clique para ver Aportes de Investimento" class="cursor-pointer bg-[#081812] border border-[#c9a84c]/30 hover:border-[#c9a84c]/60 rounded-2xl p-5 transition">
+            <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+              <span>NET DE INVESTIMENTOS</span>
+              <i data-lucide="landmark" class="w-4 h-4 text-[#e6c975]"></i>
+            </div>
+            <p id="kpi-net-invest" class="text-2xl font-bold text-white">R$ 0,00</p>
+            <p id="kpi-net-invest-sub" class="text-xs text-slate-500 mt-1">Aportes − Resgates</p>
           </div>
         </div>
 
@@ -342,6 +351,8 @@
             <option value="ALL">Todos os tipos</option>
             <option value="despesa">Despesa</option>
             <option value="receita">Receita</option>
+            <option value="aporte_investimento">Aporte Investimento</option>
+            <option value="resgate_investimento">Resgate Investimento</option>
             <option value="pagamento_fatura">Pagamento de Fatura</option>
             <option value="transferencia_interna">Transferência Interna</option>
           </select>
@@ -952,6 +963,8 @@
             <select id="m-type" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200">
               <option value="despesa">Despesa</option>
               <option value="receita">Receita</option>
+              <option value="aporte_investimento">Aporte Investimento</option>
+              <option value="resgate_investimento">Resgate Investimento</option>
               <option value="pagamento_fatura">Pagamento de Fatura</option>
               <option value="transferencia_interna">Transferência Interna</option>
             </select>
@@ -1028,6 +1041,8 @@
       'Compras',
       'Moradia & Contas',
       'Salário',
+      'Aporte Investimento',
+      'Resgate Investimento',
       'Pagamento de Fatura',
       'Transferência Interna',
       'Outros'
@@ -1238,6 +1253,8 @@
     function categorize(description, type) {
       if (type === 'pagamento_fatura') return 'Pagamento de Fatura';
       if (type === 'transferencia_interna') return 'Transferência Interna';
+      if (type === 'aporte_investimento') return 'Aporte Investimento';
+      if (type === 'resgate_investimento') return 'Resgate Investimento';
       const normDesc = normalizeText(description);
       for (const r of state.rules) {
         if (r.keyword && normDesc.includes(normalizeText(r.keyword))) {
@@ -1256,6 +1273,12 @@
         changed = true;
       } else if (tx.category === 'Pagamento de Fatura' && tx.type !== 'pagamento_fatura') {
         tx.type = 'pagamento_fatura';
+        changed = true;
+      } else if (tx.category === 'Aporte Investimento' && tx.type !== 'aporte_investimento') {
+        tx.type = 'aporte_investimento';
+        changed = true;
+      } else if (tx.category === 'Resgate Investimento' && tx.type !== 'resgate_investimento') {
+        tx.type = 'resgate_investimento';
         changed = true;
       }
       return changed;
@@ -1419,6 +1442,7 @@
           type = 'pagamento_fatura';
         } else if (normDesc.includes('PIX TRANSF GIOVANN') || (normDesc.includes('TED') && normDesc.includes('GIOVANNI'))) {
           type = 'transferencia_interna';
+          amount = val; // Preserva o sinal original (+/-) da importação em transferências internas
         } else if (normDesc.includes('REMUNERACAO/SALARIO')) {
           type = 'receita';
         }
@@ -1836,7 +1860,7 @@
                         <td class="py-1.5 px-3 text-slate-200">${it.description}</td>
                         <td class="py-1.5 px-3 text-slate-400">${formatTypeLabel(it.type)}</td>
                         <td class="py-1.5 px-3"><span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${it.category}</span></td>
-                        <td class="py-1.5 px-3 text-right font-medium ${it.type === 'receita' ? 'text-emerald-400' : (it.type === 'despesa' ? 'text-rose-400' : 'text-amber-300')}">${formatBRL(it.amount)}</td>
+                        <td class="py-1.5 px-3 text-right font-medium ${it.type === 'receita' ? 'text-emerald-400' : (it.type === 'despesa' ? 'text-rose-400' : (it.type === 'transferencia_interna' ? (it.amount >= 0 ? 'text-emerald-300' : 'text-rose-300') : 'text-amber-300'))}">${it.type === 'transferencia_interna' && it.amount > 0 ? '+' + formatBRL(it.amount) : formatBRL(it.amount)}</td>
                       </tr>
                     `).join('')}
                   </tbody>
@@ -1961,11 +1985,17 @@
 
       const pagFaturas = filtered.filter(t => t.type === 'pagamento_fatura' || t.category === 'Pagamento de Fatura');
       const transfInternas = filtered.filter(t => t.type === 'transferencia_interna' || t.category === 'Transferência Interna');
+      const aportesInv = filtered.filter(t => t.type === 'aporte_investimento' || t.category === 'Aporte Investimento');
+      const resgatesInv = filtered.filter(t => t.type === 'resgate_investimento' || t.category === 'Resgate Investimento');
       const isExcludedFromTotals = (t) =>
         t.type === 'pagamento_fatura' ||
         t.type === 'transferencia_interna' ||
+        t.type === 'aporte_investimento' ||
+        t.type === 'resgate_investimento' ||
         t.category === 'Pagamento de Fatura' ||
-        t.category === 'Transferência Interna';
+        t.category === 'Transferência Interna' ||
+        t.category === 'Aporte Investimento' ||
+        t.category === 'Resgate Investimento';
       const receitas = filtered.filter(t => t.type === 'receita' && !isExcludedFromTotals(t));
       const despesas = filtered.filter(t => t.type === 'despesa' && !isExcludedFromTotals(t));
 
@@ -1973,6 +2003,10 @@
       const totalExpense = despesas.reduce((s, t) => s + t.amount, 0);
       const balance = totalIncome - totalExpense;
       const savingsPct = totalIncome > 0 ? (balance / totalIncome) * 100 : 0;
+
+      const totalAportes = aportesInv.reduce((s, t) => s + Math.abs(t.amount), 0);
+      const totalResgates = resgatesInv.reduce((s, t) => s + Math.abs(t.amount), 0);
+      const netInvest = totalAportes - totalResgates;
 
       // KPIs
       document.getElementById('kpi-income').textContent = formatBRL(totalIncome);
@@ -1988,11 +2022,21 @@
       savEl.textContent = `${savingsPct.toFixed(1)}%`;
       savEl.className = `text-2xl font-bold ${savingsPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
 
+      const netInvEl = document.getElementById('kpi-net-invest');
+      if (netInvEl) {
+        netInvEl.textContent = netInvest !== 0 ? `${netInvest > 0 ? '+' : ''}${formatBRL(netInvest)}` : formatBRL(0);
+        netInvEl.className = `text-2xl font-bold ${netInvest > 0 ? 'text-emerald-400' : (netInvest < 0 ? 'text-rose-400' : 'text-slate-200')}`;
+        document.getElementById('kpi-net-invest-sub').textContent = `Aportes: ${formatBRL(totalAportes)} • Resgates: ${formatBRL(totalResgates)}`;
+      }
+
       // Transparency Strip
       const sumPag = pagFaturas.reduce((s, t) => s + Math.abs(t.amount), 0);
       const sumTransf = transfInternas.reduce((s, t) => s + Math.abs(t.amount), 0);
+      const invExtraNote = (aportesInv.length + resgatesInv.length) > 0
+        ? ` e <strong>${formatBRL(totalAportes + totalResgates)}</strong> em Aportes/Resgates de Investimentos (${aportesInv.length + resgatesInv.length})`
+        : '';
       document.getElementById('transparency-text').innerHTML =
-        `Anti-duplicidade: <strong>${formatBRL(sumPag)}</strong> em Pagamentos de Fatura (${pagFaturas.length}) e <strong>${formatBRL(sumTransf)}</strong> em Transferências Internas (${transfInternas.length}) foram desconsiderados da soma de gastos.`;
+        `Anti-duplicidade: <strong>${formatBRL(sumPag)}</strong> em Pagamentos de Fatura (${pagFaturas.length}), <strong>${formatBRL(sumTransf)}</strong> em Transferências Internas (${transfInternas.length})${invExtraNote} foram desconsiderados da soma de gastos.`;
 
       // Breakdown by Origin
       const origMap = { 'Conta Itaú': 0, 'Cartão Itaú': 0, 'Cartão BTG': 0 };
@@ -2084,7 +2128,14 @@
 
       const map = {};
       state.transactions.forEach(t => {
-        if (t.category === 'Transferência Interna' || t.category === 'Pagamento de Fatura') return;
+        if (
+          t.category === 'Transferência Interna' ||
+          t.category === 'Pagamento de Fatura' ||
+          t.category === 'Aporte Investimento' ||
+          t.category === 'Resgate Investimento' ||
+          t.type === 'aporte_investimento' ||
+          t.type === 'resgate_investimento'
+        ) return;
         const m = getTxMonth(t);
         if (!map[m]) map[m] = { inc: 0, exp: 0 };
         if (t.type === 'receita') map[m].inc += t.amount;
@@ -2162,6 +2213,8 @@
       const map = {
         despesa: 'Despesa',
         receita: 'Receita',
+        aporte_investimento: 'Aporte Inv.',
+        resgate_investimento: 'Resgate Inv.',
         pagamento_fatura: 'Pag. Fatura',
         transferencia_interna: 'Transf. Interna'
       };
@@ -2203,9 +2256,24 @@
         return true;
       }).sort((a, b) => b.date.localeCompare(a.date));
 
-      const sum = list.reduce((acc, t) => acc + (t.type === 'despesa' ? -t.amount : (t.type === 'receita' ? t.amount : 0)), 0);
+      let sum = 0;
+      if (fT === 'aporte_investimento') {
+        sum = list.reduce((acc, t) => acc + Math.abs(t.amount), 0);
+      } else if (fT === 'resgate_investimento') {
+        sum = list.reduce((acc, t) => acc + Math.abs(t.amount), 0);
+      } else if (fT === 'transferencia_interna') {
+        sum = list.reduce((acc, t) => acc + t.amount, 0);
+      } else {
+        sum = list.reduce((acc, t) => acc + (t.type === 'despesa' ? -t.amount : (t.type === 'receita' ? t.amount : 0)), 0);
+      }
       document.getElementById('tx-count-label').textContent = `${list.length} lançamento(s) exibido(s)`;
-      document.getElementById('tx-sum-label').textContent = `Saldo líquido filtrado: ${formatBRL(sum)}`;
+      document.getElementById('tx-sum-label').textContent = fT === 'aporte_investimento'
+        ? `Total de aportes filtrados: ${formatBRL(sum)}`
+        : (fT === 'resgate_investimento'
+          ? `Total de resgates filtrados: ${formatBRL(sum)}`
+          : (fT === 'transferencia_interna'
+            ? `Saldo líquido das transferências: ${sum > 0 ? '+' : ''}${formatBRL(sum)}`
+            : `Saldo líquido filtrado: ${formatBRL(sum)}`));
 
       const tbody = document.getElementById('tx-table-body');
       const empty = document.getElementById('tx-empty-state');
@@ -2218,7 +2286,22 @@
 
       empty.classList.add('hidden');
       tbody.innerHTML = list.map(t => {
-        const valColor = t.type === 'receita' ? 'text-emerald-400' : (t.type === 'despesa' ? 'text-rose-400' : 'text-amber-300');
+        let valColor = 'text-amber-300';
+        let formattedAmt = formatBRL(t.amount);
+        if (t.type === 'receita') {
+          valColor = 'text-emerald-400';
+        } else if (t.type === 'despesa') {
+          valColor = 'text-rose-400';
+        } else if (t.type === 'aporte_investimento') {
+          valColor = 'text-[#e6c975]';
+          formattedAmt = formatBRL(Math.abs(t.amount));
+        } else if (t.type === 'resgate_investimento') {
+          valColor = 'text-sky-400';
+          formattedAmt = formatBRL(Math.abs(t.amount));
+        } else if (t.type === 'transferencia_interna') {
+          valColor = t.amount < 0 ? 'text-rose-300' : 'text-emerald-300';
+          formattedAmt = t.amount > 0 ? `+${formatBRL(t.amount)}` : formatBRL(t.amount);
+        }
         const originBadge = t.origin === 'Cartão BTG'
           ? 'bg-sky-500/10 text-sky-300'
           : (t.origin === 'Cartão Itaú' ? 'bg-indigo-500/10 text-indigo-300' : 'bg-amber-500/10 text-amber-300');
@@ -2237,6 +2320,8 @@
               <select onchange="updateTxType('${t.id}', this.value)" class="bg-[#040d09] border border-[#122b20] rounded-lg px-2 py-1 text-xs text-slate-300 focus:outline-none focus:border-indigo-500">
                 <option value="despesa" ${t.type === 'despesa' ? 'selected' : ''}>Despesa</option>
                 <option value="receita" ${t.type === 'receita' ? 'selected' : ''}>Receita</option>
+                <option value="aporte_investimento" ${t.type === 'aporte_investimento' ? 'selected' : ''}>Aporte Inv.</option>
+                <option value="resgate_investimento" ${t.type === 'resgate_investimento' ? 'selected' : ''}>Resgate Inv.</option>
                 <option value="pagamento_fatura" ${t.type === 'pagamento_fatura' ? 'selected' : ''}>Pag. Fatura</option>
                 <option value="transferencia_interna" ${t.type === 'transferencia_interna' ? 'selected' : ''}>Transf. Interna</option>
               </select>
@@ -2251,7 +2336,7 @@
                 </button>
               </div>
             </td>
-            <td class="py-2.5 px-3 text-right font-semibold whitespace-nowrap ${valColor}">${formatBRL(t.amount)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold whitespace-nowrap ${valColor}">${formattedAmt}</td>
             <td class="py-2.5 px-4 text-right">
               <button onclick="deleteTx('${t.id}')" title="Excluir" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -2284,6 +2369,8 @@
       tx.type = type;
       if (type === 'pagamento_fatura') tx.category = 'Pagamento de Fatura';
       if (type === 'transferencia_interna') tx.category = 'Transferência Interna';
+      if (type === 'aporte_investimento') tx.category = 'Aporte Investimento';
+      if (type === 'resgate_investimento') tx.category = 'Resgate Investimento';
       saveState();
       renderTransactions();
       showToast(`Tipo alterado para "${formatTypeLabel(type)}".`, 'success');
@@ -2531,7 +2618,11 @@
       const description = document.getElementById('m-desc').value.trim();
       const amount = parseFloat(document.getElementById('m-amount').value);
       const origin = document.getElementById('m-origin').value;
-      const category = document.getElementById('m-category').value;
+      let category = document.getElementById('m-category').value;
+      if (type === 'pagamento_fatura') category = 'Pagamento de Fatura';
+      if (type === 'transferencia_interna') category = 'Transferência Interna';
+      if (type === 'aporte_investimento') category = 'Aporte Investimento';
+      if (type === 'resgate_investimento') category = 'Resgate Investimento';
 
       const newTx = {
         id: uid(),
