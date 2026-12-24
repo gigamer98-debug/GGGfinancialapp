@@ -764,6 +764,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <select id="inv-filter-class" onchange="renderInvAssetsTable()" class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
                 <option value="ALL">Todas as classes</option>
+                <option value="Liquidez">Liquidez</option>
                 <option value="Fundos de Investimento">Fundos de Investimento</option>
                 <option value="Renda Fixa">Renda Fixa</option>
                 <option value="Renda Variável">Renda Variável</option>
@@ -2577,6 +2578,7 @@
     const invCharts = {};
 
     const INV_CLASS_ORDER = [
+      'Liquidez',
       'Fundos de Investimento',
       'Renda Fixa',
       'Renda Variável',
@@ -2585,6 +2587,7 @@
       'Conta Corrente'
     ];
     const INV_CLASS_COLORS = {
+      'Liquidez': '#34d399',
       'Fundos de Investimento': '#006039',
       'Renda Fixa': '#2fa06e',
       'Renda Variável': '#c9a84c',
@@ -2606,6 +2609,18 @@
       jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12'
     };
 
+    function resolveBtgFundAssetClass(name, code) {
+      const normName = normalizeText(name || '');
+      const cleanCode = String(code || '').trim();
+      if (
+        cleanCode === '29.562.673/0001-17' ||
+        /BTG\s+DIGITAL\s+TESOURO\s+SELIC\s+SIMPLES|TESOURO\s+SELIC\s+SIMPLES/.test(normName)
+      ) {
+        return 'Liquidez';
+      }
+      return 'Fundos de Investimento';
+    }
+
     function loadInvState() {
       try {
         const raw = localStorage.getItem(INV_STORAGE_KEY);
@@ -2613,6 +2628,21 @@
           const parsed = JSON.parse(raw);
           if (parsed && parsed.snapshots && typeof parsed.snapshots === 'object') {
             invState = { snapshots: parsed.snapshots };
+            // Migrate BTG Digital Tesouro Selic Simples to "Liquidez" on existing snapshots
+            let migrated = false;
+            Object.values(invState.snapshots).forEach(snap => {
+              if (!snap || !snap.brokers) return;
+              Object.values(snap.brokers).forEach(bd => {
+                if (!bd || !Array.isArray(bd.assets)) return;
+                bd.assets.forEach(a => {
+                  if (a.broker === 'BTG' && resolveBtgFundAssetClass(a.name, a.code) === 'Liquidez' && a.assetClass !== 'Liquidez') {
+                    a.assetClass = 'Liquidez';
+                    migrated = true;
+                  }
+                });
+              });
+            });
+            if (migrated) saveInvState();
             return;
           }
         }
@@ -3434,7 +3464,7 @@
       return {
         id: `BTG::FUNDOS::${fundInfo.cnpj}`,
         broker: 'BTG',
-        assetClass: 'Fundos de Investimento',
+        assetClass: resolveBtgFundAssetClass(fundInfo.name, fundInfo.cnpj),
         name: fundInfo.name,
         code: fundInfo.cnpj,
         quantity,
@@ -3976,13 +4006,13 @@
         const isClose = Math.abs(diffNet) < 1.0;
 
         const byClassMap = [
-          { label: 'Fundos de Investimento', sumKey: 'FUNDOS DE INVESTIMENTO' },
-          { label: 'Renda Fixa', sumKey: 'RENDA FIXA' },
-          { label: 'Renda Variável', sumKey: 'RENDA VARIAVEL' },
-          { label: 'Conta Corrente', sumKey: 'CONTA CORRENTE' }
+          { label: 'Fundos + Liquidez', classes: ['Fundos de Investimento', 'Liquidez'], sumKey: 'FUNDOS DE INVESTIMENTO' },
+          { label: 'Renda Fixa', classes: ['Renda Fixa'], sumKey: 'RENDA FIXA' },
+          { label: 'Renda Variável', classes: ['Renda Variável'], sumKey: 'RENDA VARIAVEL' },
+          { label: 'Conta Corrente', classes: ['Conta Corrente'], sumKey: 'CONTA CORRENTE' }
         ];
         const classCheckHtml = byClassMap.map(m => {
-          const calcC = displayAssets.filter(a => a.assetClass === m.label).reduce((s, a) => s + (a.netValue || 0), 0);
+          const calcC = displayAssets.filter(a => m.classes.includes(a.assetClass)).reduce((s, a) => s + (a.netValue || 0), 0);
           const sumEntry = pendingInvImport.summary.byMarket && pendingInvImport.summary.byMarket[m.sumKey];
           const sumC = sumEntry ? (sumEntry.net ?? sumEntry.gross ?? null) : null;
           const diffC = sumC !== null ? calcC - sumC : null;
