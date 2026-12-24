@@ -2429,6 +2429,44 @@
       });
     }
 
+    function formatMonthFull(ym) {
+      if (!ym || !ym.includes('-')) return ym || '-';
+      const [y, m] = ym.split('-');
+      const names = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+      return `${names[parseInt(m, 10) - 1] || m}/${y}`;
+    }
+
+    function getUploadDisplayName(u, linkedTxs) {
+      const source = u.formatLabel || u.origin || 'Extrato';
+      if (u.billingMonth) {
+        return `${source} — Competência ${formatMonthFull(u.billingMonth)}`;
+      }
+      const linked = Array.isArray(linkedTxs)
+        ? linkedTxs
+        : state.transactions.filter(t => t.uploadId === u.id);
+      const counts = {};
+      for (const t of linked) {
+        const ym = t.billingMonth || (t.date ? t.date.slice(0, 7) : '');
+        if (ym && /^\d{4}-\d{2}$/.test(ym)) {
+          counts[ym] = (counts[ym] || 0) + 1;
+        }
+      }
+      const months = Object.keys(counts).sort();
+      if (months.length === 1) {
+        return `${source} — ${formatMonthFull(months[0])}`;
+      }
+      if (months.length > 1) {
+        const total = linked.length || 1;
+        const sortedByCount = months.slice().sort((a, b) => counts[b] - counts[a]);
+        const topMonth = sortedByCount[0];
+        if (counts[topMonth] / total >= 0.75) {
+          return `${source} — ${formatMonthFull(topMonth)}`;
+        }
+        return `${source} — ${formatMonthFull(months[0])} a ${formatMonthFull(months[months.length - 1])}`;
+      }
+      return source;
+    }
+
     function renderUploadHistory() {
       const listEl = document.getElementById('upload-history-list');
       const undoBtn = document.getElementById('btn-undo-last-upload');
@@ -2444,6 +2482,7 @@
 
       listEl.innerHTML = uploads.map((u, idx) => {
         const linked = state.transactions.filter(t => t.uploadId === u.id);
+        const displayName = getUploadDisplayName(u, linked);
         const recSum = linked.filter(t => t.type === 'receita').reduce((s, t) => s + t.amount, 0);
         const despSum = linked.filter(t => t.type === 'despesa').reduce((s, t) => s + t.amount, 0);
         const net = recSum - despSum;
@@ -2454,9 +2493,7 @@
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 ${idx === 0 ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold uppercase tracking-wide">Mais recente</span>` : ''}
-                <span class="text-sm font-medium text-white truncate">${u.fileName}</span>
-                <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 text-[11px] font-medium">${u.formatLabel || u.origin}</span>
-                ${u.billingMonth ? `<span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[11px]">Comp: ${formatMonthLabel(u.billingMonth)}</span>` : ''}
+                <span class="text-sm font-semibold text-white truncate">${displayName}</span>
               </div>
               <div class="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-slate-400">
                 <span>Enviado em ${formatDateTimeBR(u.uploadedAt)}</span>
@@ -2479,10 +2516,11 @@
     function promptDeleteUpload(uploadId) {
       const u = (state.uploads || []).find(item => item.id === uploadId);
       if (!u) return;
-      const count = state.transactions.filter(t => t.uploadId === uploadId).length;
+      const linked = state.transactions.filter(t => t.uploadId === uploadId);
+      const displayName = getUploadDisplayName(u, linked);
       openConfirmModal(
         'Limpar dados deste upload?',
-        `O arquivo "${u.fileName}" e seus ${count} lançamento(s) serão removidos. Os demais uploads permanecem intactos.`,
+        `"${displayName}" e seus ${linked.length} lançamento(s) serão removidos. Os demais uploads permanecem intactos.`,
         () => deleteUpload(uploadId)
       );
     }
@@ -2495,13 +2533,15 @@
 
     function deleteUpload(uploadId) {
       const u = (state.uploads || []).find(item => item.id === uploadId);
+      const linked = state.transactions.filter(t => t.uploadId === uploadId);
+      const displayName = u ? getUploadDisplayName(u, linked) : '';
       const before = state.transactions.length;
       state.transactions = state.transactions.filter(t => t.uploadId !== uploadId);
       const removed = before - state.transactions.length;
       state.uploads = (state.uploads || []).filter(item => item.id !== uploadId);
       saveState();
       renderUploadHistory();
-      showToast(`Upload "${u ? u.fileName : ''}" removido (${removed} lançamento(s) apagado(s)).`, 'info');
+      showToast(`"${displayName}" removido (${removed} lançamento(s) apagado(s)).`, 'info');
     }
 
     // =========================================================================
