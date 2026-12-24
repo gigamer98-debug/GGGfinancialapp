@@ -351,6 +351,7 @@
             <option value="ALL">Todos os tipos</option>
             <option value="despesa">Despesa</option>
             <option value="receita">Receita</option>
+            <option value="pix_recebido">PIX Recebido</option>
             <option value="aporte_investimento">Aporte Investimento</option>
             <option value="resgate_investimento">Resgate Investimento</option>
             <option value="pagamento_fatura">Pagamento de Fatura</option>
@@ -968,6 +969,7 @@
             <select id="m-type" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200">
               <option value="despesa">Despesa</option>
               <option value="receita">Receita</option>
+              <option value="pix_recebido">PIX Recebido</option>
               <option value="aporte_investimento">Aporte Investimento</option>
               <option value="resgate_investimento">Resgate Investimento</option>
               <option value="pagamento_fatura">Pagamento de Fatura</option>
@@ -1046,6 +1048,7 @@
       'Compras',
       'Moradia & Contas',
       'Salário',
+      'PIX Recebido',
       'Aporte Investimento',
       'Resgate Investimento',
       'Pagamento de Fatura',
@@ -1258,6 +1261,7 @@
     function categorize(description, type) {
       if (type === 'pagamento_fatura') return 'Pagamento de Fatura';
       if (type === 'transferencia_interna') return 'Transferência Interna';
+      if (type === 'pix_recebido') return 'PIX Recebido';
       if (type === 'aporte_investimento') return 'Aporte Investimento';
       if (type === 'resgate_investimento') return 'Resgate Investimento';
       const normDesc = normalizeText(description);
@@ -1275,6 +1279,9 @@
       let changed = false;
       if (tx.category === 'Transferência Interna' && tx.type !== 'transferencia_interna') {
         tx.type = 'transferencia_interna';
+        changed = true;
+      } else if (tx.category === 'PIX Recebido' && tx.type !== 'pix_recebido') {
+        tx.type = 'pix_recebido';
         changed = true;
       } else if (tx.category === 'Pagamento de Fatura' && tx.type !== 'pagamento_fatura') {
         tx.type = 'pagamento_fatura';
@@ -1338,13 +1345,26 @@
           } else {
             state._migratedCategoriesV1 = true;
           }
+          if (!parsed._migratedPixRecebidoV1) {
+            state.transactions.forEach(t => {
+              if (t.type === 'transferencia_interna' && normalizeText(t.description).includes('PIX TRANSF GIOVANN')) {
+                t.type = 'pix_recebido';
+                t.category = 'PIX Recebido';
+                migrated = true;
+              }
+            });
+            state._migratedPixRecebidoV1 = true;
+            migrated = true;
+          } else {
+            state._migratedPixRecebidoV1 = true;
+          }
           if (migrated) saveState();
           return;
         }
       } catch (e) {
         console.error('Erro ao ler localStorage:', e);
       }
-      state = { transactions: [], rules: getDefaultRules(), uploads: [], _migratedCategoriesV1: true };
+      state = { transactions: [], rules: getDefaultRules(), uploads: [], _migratedCategoriesV1: true, _migratedPixRecebidoV1: true };
       saveState();
     }
 
@@ -1445,7 +1465,10 @@
 
         if (normDesc.includes('FATURA PAGA')) {
           type = 'pagamento_fatura';
-        } else if (normDesc.includes('PIX TRANSF GIOVANN') || (normDesc.includes('TED') && normDesc.includes('GIOVANNI'))) {
+        } else if (normDesc.includes('PIX TRANSF GIOVANN')) {
+          type = val > 0 ? 'pix_recebido' : 'transferencia_interna';
+          amount = val; // Preserva o sinal original (+/-) da importação
+        } else if (normDesc.includes('TED') && normDesc.includes('GIOVANNI')) {
           type = 'transferencia_interna';
           amount = val; // Preserva o sinal original (+/-) da importação em transferências internas
         } else if (normDesc.includes('REMUNERACAO/SALARIO')) {
@@ -1770,8 +1793,10 @@
       // Compute overall totals across all pending files (entradas, saídas, saldo total)
       let grandReceitas = 0;
       let grandDespesas = 0;
+      let grandPixRec = 0;
       let grandRecCount = 0;
       let grandDespCount = 0;
+      let grandPixRecCount = 0;
 
       pendingBatches.forEach(b => {
         b.processedItems.forEach(it => {
@@ -1781,14 +1806,18 @@
           } else if (it.type === 'despesa') {
             grandDespesas += it.amount;
             grandDespCount++;
+          } else if (it.type === 'pix_recebido') {
+            grandPixRec += it.amount;
+            grandPixRecCount++;
           }
         });
       });
 
-      const grandSaldo = grandReceitas - grandDespesas;
+      const grandDespesasNet = grandDespesas - grandPixRec;
+      const grandSaldo = grandReceitas - grandDespesasNet;
       const saldoFormatted = grandSaldo > 0 ? `+${formatBRL(grandSaldo)}` : formatBRL(grandSaldo);
       const saldoLabel = grandSaldo > 0 ? 'Saldo positivo (entrando)' : (grandSaldo < 0 ? 'Saldo negativo (saindo)' : 'Saldo zerado');
-      const totalRelevantCount = grandRecCount + grandDespCount;
+      const totalRelevantCount = grandRecCount + grandDespCount + grandPixRecCount;
 
       summaryEl.innerHTML = `
         <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-4">
@@ -1798,8 +1827,8 @@
         </div>
         <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-4">
           <span class="text-[11px] font-medium uppercase tracking-wide text-slate-400">Saídas (Despesas)</span>
-          <p class="text-xl font-bold text-rose-400 mt-1">${grandDespesas > 0 ? '-' + formatBRL(grandDespesas) : formatBRL(0)}</p>
-          <p class="text-[11px] text-slate-400 mt-0.5">${grandDespCount} ${grandDespCount === 1 ? 'lançamento' : 'lançamentos'}</p>
+          <p class="text-xl font-bold text-rose-400 mt-1">${grandDespesasNet > 0 ? '-' + formatBRL(grandDespesasNet) : formatBRL(Math.abs(grandDespesasNet))}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">${grandDespCount} ${grandDespCount === 1 ? 'lançamento' : 'lançamentos'}${grandPixRecCount ? ` • −${formatBRL(grandPixRec)} PIX Rec.` : ''}</p>
         </div>
         <div class="bg-[#040d09] border border-emerald-600/40 rounded-xl p-4">
           <span class="text-[11px] font-medium uppercase tracking-wide text-slate-400">Saldo Total da Importação</span>
@@ -1811,11 +1840,15 @@
       list.innerHTML = pendingBatches.map((b, idx) => {
         const despesasItems = b.processedItems.filter(i => i.type === 'despesa');
         const receitasItems = b.processedItems.filter(i => i.type === 'receita');
+        const pixRecItems = b.processedItems.filter(i => i.type === 'pix_recebido');
         const despesas = despesasItems.length;
         const receitas = receitasItems.length;
+        const pixRecCount = pixRecItems.length;
         const sumDespesas = despesasItems.reduce((s, i) => s + i.amount, 0);
         const sumReceitas = receitasItems.reduce((s, i) => s + i.amount, 0);
-        const fileSaldo = sumReceitas - sumDespesas;
+        const sumPixRec = pixRecItems.reduce((s, i) => s + i.amount, 0);
+        const netDespesas = sumDespesas - sumPixRec;
+        const fileSaldo = sumReceitas - netDespesas;
         const fileSaldoText = fileSaldo > 0 ? `+${formatBRL(fileSaldo)}` : formatBRL(fileSaldo);
         const pagFatura = b.processedItems.filter(i => i.type === 'pagamento_fatura').length;
         const transf = b.processedItems.filter(i => i.type === 'transferencia_interna').length;
@@ -1834,6 +1867,7 @@
                 <div class="flex flex-wrap gap-2 mt-2 text-[11px]">
                   <span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300">${despesas} despesas (${sumDespesas > 0 ? '-' + formatBRL(sumDespesas) : formatBRL(0)})</span>
                   <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300">${receitas} receitas (${sumReceitas > 0 ? '+' + formatBRL(sumReceitas) : formatBRL(0)})</span>
+                  ${pixRecCount ? `<span class="px-2 py-0.5 rounded bg-teal-500/15 text-teal-300">${pixRecCount} PIX rec. (${sumPixRec >= 0 ? '−' + formatBRL(sumPixRec) + ' gastos' : '+' + formatBRL(Math.abs(sumPixRec))})</span>` : ''}
                   ${aportes ? `<span class="px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300">${aportes} aporte inv.</span>` : ''}
                   ${resgates ? `<span class="px-2 py-0.5 rounded bg-teal-500/10 text-teal-300">${resgates} resgate inv.</span>` : ''}
                   ${pagFatura ? `<span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300">${pagFatura} pag. fatura (ignorado)</span>` : ''}
@@ -1869,7 +1903,7 @@
                         <td class="py-2 px-3 text-slate-200">${it.description}</td>
                         <td class="py-2 px-3 text-slate-400 whitespace-nowrap">${formatTypeLabel(it.type)}</td>
                         <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">${it.category}</span></td>
-                        <td class="py-2 px-3 text-right font-medium whitespace-nowrap ${it.type === 'receita' ? 'text-emerald-400' : (it.type === 'despesa' ? 'text-rose-400' : (it.type === 'aporte_investimento' ? 'text-cyan-300' : (it.type === 'resgate_investimento' ? 'text-teal-300' : (it.type === 'transferencia_interna' ? (it.amount >= 0 ? 'text-emerald-300' : 'text-rose-300') : 'text-amber-300'))))}">${it.type === 'transferencia_interna' && it.amount > 0 ? '+' + formatBRL(it.amount) : formatBRL(it.amount)}</td>
+                        <td class="py-2 px-3 text-right font-medium whitespace-nowrap ${it.type === 'receita' ? 'text-emerald-400' : (it.type === 'despesa' ? 'text-rose-400' : (it.type === 'pix_recebido' ? (it.amount >= 0 ? 'text-teal-300' : 'text-rose-300') : (it.type === 'aporte_investimento' ? 'text-cyan-300' : (it.type === 'resgate_investimento' ? 'text-sky-300' : (it.type === 'transferencia_interna' ? (it.amount >= 0 ? 'text-emerald-300' : 'text-rose-300') : 'text-amber-300')))))}">${(it.type === 'transferencia_interna' || it.type === 'pix_recebido') && it.amount > 0 ? '+' + formatBRL(it.amount) : formatBRL(it.amount)}</td>
                       </tr>
                     `).join('')}
                   </tbody>
@@ -1994,22 +2028,27 @@
 
       const pagFaturas = filtered.filter(t => t.type === 'pagamento_fatura' || t.category === 'Pagamento de Fatura');
       const transfInternas = filtered.filter(t => t.type === 'transferencia_interna' || t.category === 'Transferência Interna');
+      const pixRecebidos = filtered.filter(t => t.type === 'pix_recebido' || t.category === 'PIX Recebido');
       const aportesInv = filtered.filter(t => t.type === 'aporte_investimento' || t.category === 'Aporte Investimento');
       const resgatesInv = filtered.filter(t => t.type === 'resgate_investimento' || t.category === 'Resgate Investimento');
       const isExcludedFromTotals = (t) =>
         t.type === 'pagamento_fatura' ||
         t.type === 'transferencia_interna' ||
+        t.type === 'pix_recebido' ||
         t.type === 'aporte_investimento' ||
         t.type === 'resgate_investimento' ||
         t.category === 'Pagamento de Fatura' ||
         t.category === 'Transferência Interna' ||
+        t.category === 'PIX Recebido' ||
         t.category === 'Aporte Investimento' ||
         t.category === 'Resgate Investimento';
       const receitas = filtered.filter(t => t.type === 'receita' && !isExcludedFromTotals(t));
       const despesas = filtered.filter(t => t.type === 'despesa' && !isExcludedFromTotals(t));
 
       const totalIncome = receitas.reduce((s, t) => s + t.amount, 0);
-      const totalExpense = despesas.reduce((s, t) => s + t.amount, 0);
+      const rawExpense = despesas.reduce((s, t) => s + t.amount, 0);
+      const totalPixRecebido = pixRecebidos.reduce((s, t) => s + t.amount, 0);
+      const totalExpense = rawExpense - totalPixRecebido;
       const balance = totalIncome - totalExpense;
       const savingsPct = totalIncome > 0 ? (balance / totalIncome) * 100 : 0;
 
@@ -2021,7 +2060,9 @@
       document.getElementById('kpi-income').textContent = formatBRL(totalIncome);
       document.getElementById('kpi-income-sub').textContent = `${receitas.length} lançamento(s)`;
       document.getElementById('kpi-expense').textContent = formatBRL(totalExpense);
-      document.getElementById('kpi-expense-sub').textContent = `${despesas.length} lançamento(s)`;
+      document.getElementById('kpi-expense-sub').textContent = pixRecebidos.length > 0
+        ? `${despesas.length} lanç. • −${formatBRL(totalPixRecebido)} PIX Rec.`
+        : `${despesas.length} lançamento(s)`;
 
       const balEl = document.getElementById('kpi-balance');
       balEl.textContent = formatBRL(balance);
@@ -2044,13 +2085,19 @@
       const invExtraNote = (aportesInv.length + resgatesInv.length) > 0
         ? ` e <strong>${formatBRL(totalAportes + totalResgates)}</strong> em Aportes/Resgates de Investimentos (${aportesInv.length + resgatesInv.length})`
         : '';
+      const pixRecNote = pixRecebidos.length > 0
+        ? ` • <strong>${formatBRL(totalPixRecebido)}</strong> em PIX Recebido (${pixRecebidos.length}) abatido dos gastos totais.`
+        : '';
       document.getElementById('transparency-text').innerHTML =
-        `Anti-duplicidade: <strong>${formatBRL(sumPag)}</strong> em Pagamentos de Fatura (${pagFaturas.length}), <strong>${formatBRL(sumTransf)}</strong> em Transferências Internas (${transfInternas.length})${invExtraNote} foram desconsiderados da soma de gastos.`;
+        `Anti-duplicidade: <strong>${formatBRL(sumPag)}</strong> em Pagamentos de Fatura (${pagFaturas.length}), <strong>${formatBRL(sumTransf)}</strong> em Transferências Internas (${transfInternas.length})${invExtraNote} foram desconsiderados da soma de gastos.${pixRecNote}`;
 
       // Breakdown by Origin
       const origMap = { 'Conta Itaú': 0, 'Cartão Itaú': 0, 'Cartão BTG': 0 };
       despesas.forEach(t => {
         if (origMap[t.origin] !== undefined) origMap[t.origin] += t.amount;
+      });
+      pixRecebidos.forEach(t => {
+        if (origMap[t.origin] !== undefined) origMap[t.origin] -= t.amount;
       });
       const setOrig = (id, val) => {
         document.getElementById(id).textContent = formatBRL(val);
@@ -2068,7 +2115,7 @@
       });
       const catEntries = Object.entries(byCat).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
       renderCategoryChart(catEntries);
-      renderCategoryList(catEntries, totalExpense);
+      renderCategoryList(catEntries, rawExpense);
 
       // Monthly Evolution Chart
       renderMonthlyEvolutionChart();
@@ -2147,7 +2194,8 @@
         ) return;
         const m = getTxMonth(t);
         if (!map[m]) map[m] = { inc: 0, exp: 0 };
-        if (t.type === 'receita') map[m].inc += t.amount;
+        if (t.type === 'pix_recebido' || t.category === 'PIX Recebido') map[m].exp -= t.amount;
+        else if (t.type === 'receita') map[m].inc += t.amount;
         else if (t.type === 'despesa') map[m].exp += t.amount;
       });
 
@@ -2222,6 +2270,7 @@
       const map = {
         despesa: 'Despesa',
         receita: 'Receita',
+        pix_recebido: 'PIX Recebido',
         aporte_investimento: 'Aporte Inv.',
         resgate_investimento: 'Resgate Inv.',
         pagamento_fatura: 'Pag. Fatura',
@@ -2270,19 +2319,23 @@
         sum = list.reduce((acc, t) => acc + Math.abs(t.amount), 0);
       } else if (fT === 'resgate_investimento') {
         sum = list.reduce((acc, t) => acc + Math.abs(t.amount), 0);
+      } else if (fT === 'pix_recebido') {
+        sum = list.reduce((acc, t) => acc + t.amount, 0);
       } else if (fT === 'transferencia_interna') {
         sum = list.reduce((acc, t) => acc + t.amount, 0);
       } else {
-        sum = list.reduce((acc, t) => acc + (t.type === 'despesa' ? -t.amount : (t.type === 'receita' ? t.amount : 0)), 0);
+        sum = list.reduce((acc, t) => acc + (t.type === 'despesa' ? -t.amount : ((t.type === 'receita' || t.type === 'pix_recebido') ? t.amount : 0)), 0);
       }
       document.getElementById('tx-count-label').textContent = `${list.length} lançamento(s) exibido(s)`;
       document.getElementById('tx-sum-label').textContent = fT === 'aporte_investimento'
         ? `Total de aportes filtrados: ${formatBRL(sum)}`
         : (fT === 'resgate_investimento'
           ? `Total de resgates filtrados: ${formatBRL(sum)}`
-          : (fT === 'transferencia_interna'
-            ? `Saldo líquido das transferências: ${sum > 0 ? '+' : ''}${formatBRL(sum)}`
-            : `Saldo líquido filtrado: ${formatBRL(sum)}`));
+          : (fT === 'pix_recebido'
+            ? `Total PIX Recebido (abate gastos): ${sum > 0 ? '+' : ''}${formatBRL(sum)}`
+            : (fT === 'transferencia_interna'
+              ? `Saldo líquido das transferências: ${sum > 0 ? '+' : ''}${formatBRL(sum)}`
+              : `Saldo líquido filtrado: ${formatBRL(sum)}`)));
 
       const tbody = document.getElementById('tx-table-body');
       const empty = document.getElementById('tx-empty-state');
@@ -2301,6 +2354,9 @@
           valColor = 'text-emerald-400';
         } else if (t.type === 'despesa') {
           valColor = 'text-rose-400';
+        } else if (t.type === 'pix_recebido') {
+          valColor = t.amount < 0 ? 'text-rose-300' : 'text-teal-300';
+          formattedAmt = t.amount > 0 ? `+${formatBRL(t.amount)}` : formatBRL(t.amount);
         } else if (t.type === 'aporte_investimento') {
           valColor = 'text-[#e6c975]';
           formattedAmt = formatBRL(Math.abs(t.amount));
@@ -2329,6 +2385,7 @@
               <select onchange="updateTxType('${t.id}', this.value)" class="bg-[#040d09] border border-[#122b20] rounded-lg px-2 py-1 text-xs text-slate-300 focus:outline-none focus:border-indigo-500">
                 <option value="despesa" ${t.type === 'despesa' ? 'selected' : ''}>Despesa</option>
                 <option value="receita" ${t.type === 'receita' ? 'selected' : ''}>Receita</option>
+                <option value="pix_recebido" ${t.type === 'pix_recebido' ? 'selected' : ''}>PIX Recebido</option>
                 <option value="aporte_investimento" ${t.type === 'aporte_investimento' ? 'selected' : ''}>Aporte Inv.</option>
                 <option value="resgate_investimento" ${t.type === 'resgate_investimento' ? 'selected' : ''}>Resgate Inv.</option>
                 <option value="pagamento_fatura" ${t.type === 'pagamento_fatura' ? 'selected' : ''}>Pag. Fatura</option>
@@ -2378,6 +2435,7 @@
       tx.type = type;
       if (type === 'pagamento_fatura') tx.category = 'Pagamento de Fatura';
       if (type === 'transferencia_interna') tx.category = 'Transferência Interna';
+      if (type === 'pix_recebido') tx.category = 'PIX Recebido';
       if (type === 'aporte_investimento') tx.category = 'Aporte Investimento';
       if (type === 'resgate_investimento') tx.category = 'Resgate Investimento';
       saveState();
@@ -2485,7 +2543,8 @@
         const displayName = getUploadDisplayName(u, linked);
         const recSum = linked.filter(t => t.type === 'receita').reduce((s, t) => s + t.amount, 0);
         const despSum = linked.filter(t => t.type === 'despesa').reduce((s, t) => s + t.amount, 0);
-        const net = recSum - despSum;
+        const pixRecSum = linked.filter(t => t.type === 'pix_recebido').reduce((s, t) => s + t.amount, 0);
+        const net = recSum - (despSum - pixRecSum);
         const netText = net > 0 ? `+${formatBRL(net)}` : formatBRL(net);
 
         return `
@@ -2670,6 +2729,7 @@
       let category = document.getElementById('m-category').value;
       if (type === 'pagamento_fatura') category = 'Pagamento de Fatura';
       if (type === 'transferencia_interna') category = 'Transferência Interna';
+      if (type === 'pix_recebido') category = 'PIX Recebido';
       if (type === 'aporte_investimento') category = 'Aporte Investimento';
       if (type === 'resgate_investimento') category = 'Resgate Investimento';
 
