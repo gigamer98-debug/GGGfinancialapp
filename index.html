@@ -2675,6 +2675,7 @@
       const fundos = [];
       const fundReturns = []; // { name, cnpj, monthReturnPct }
       const rendaFixa = [];
+      const rfDebugLines = [];
       const rendaVariavel = [];
       let contaCorrenteVal = null;
       const detectedFlows = [];
@@ -2712,8 +2713,8 @@
           pendingFund = null;
           continue;
         }
-        if (/RENDA\s+FIXA\s*[-–]\s*POSICAO/.test(norm)) {
-          if (/DETALH|CAUTEL|VENCID|LIQUIDAD|RESGAT/.test(norm)) {
+        if (/RENDA\s+FIXA\s*[-–]/.test(norm)) {
+          if (!/POSICAO/.test(norm) || /DETALH|CAUTEL|VENCID|LIQUIDAD|RESGAT|APLICAC|OPERAC|MOVIMENT|PROVENT|RENTABIL|EVENTO|FLUXO|CRONOGRAMA|EXTRATO|CUPOM|AMORTIZ/.test(norm)) {
             section = 'ignore';
             pendingFund = null;
             continue;
@@ -2728,17 +2729,14 @@
           pendingFund = null;
           continue;
         }
-        if (/RENDA\s+FIXA\s*[-–]\s*(MOVIMENTACAO|PROVENTOS|RENTABILIDADE|EVENTOS)/.test(norm)) {
-          section = 'ignore';
-          continue;
-        }
-        if (/RENDA\s+VARIAVEL\s*[-–]\s*POSICAO/.test(norm)) {
+        if (/RENDA\s+VARIAVEL\s*[-–]/.test(norm)) {
+          if (!/POSICAO/.test(norm) || /DETALH|MOVIMENT|PROVENT|ALUGUEL|EVENTO|GARANTIA|OPERAC/.test(norm)) {
+            section = 'ignore';
+            pendingFund = null;
+            continue;
+          }
           section = 'rv_pos';
           pendingFund = null;
-          continue;
-        }
-        if (/RENDA\s+VARIAVEL\s*[-–]\s*(MOVIMENTACAO|PROVENTOS|ALUGUEL|EVENTOS)/.test(norm)) {
-          section = 'ignore';
           continue;
         }
         if (/CONTA\s+CORRENTE\s*[-–]\s*POSICAO/.test(norm)) {
@@ -2884,13 +2882,20 @@
 
         // --- SECTION: RENDA FIXA - POSIÇÃO ---
         if (section === 'rf_pos') {
+          rfDebugLines.push(`[P${line.page} | ${rfSubtype}] ${txt}`);
+          // Stop if entering a detailed/non-consolidated sub-table inside Renda Fixa
+          if (/(DETALHAMENTO|CAUTELA|CRONOGRAMA|FLUXO\s+DE\s+PAGAMENTO|OPERACOES\s+NO\s+MES|APLICACOES\s+REALIZADAS|TITULOS\s+VENCIDOS)/.test(norm)) {
+            section = 'ignore';
+            prevTextLine = '';
+            continue;
+          }
           // Track sub-headers inside Renda Fixa
           if (/^(CDB|DEBENTURE|TESOURO\s+DIRETO|LCI|LCA|CRI|CRA)\b/.test(norm) && !/\d{2}\/\d{2}\/\d{2,4}/.test(txt)) {
             rfSubtype = txt;
             prevTextLine = '';
             continue;
           }
-          if (/^(TOTAL|SUBTOTAL|EMISSOR|ATIVO|CODIGO|VENCIMENTO|INDEXADOR|TAXA)/.test(norm)) {
+          if (/^(TOTAL|SUBTOTAL|EMISSOR|ATIVO|CODIGO|VENCIMENTO|INDEXADOR|TAXA)|TOTAL\s+(DE|DA|DO|CDB|DEB|TESOURO|LCI|LCA|CRI|CRA|RENDA|GERAL|POSICAO)/.test(norm)) {
             prevTextLine = '';
             continue;
           }
@@ -2898,13 +2903,22 @@
           const dates = [...txt.matchAll(/\b(\d{2}\/\d{2}\/\d{2,4})\b/g)];
           const decNums = [...txt.matchAll(/(?<![A-Za-z0-9/.-])-?\d{1,3}(?:\.\d{3})*,\d+/g)];
           if (dates.length >= 1 && decNums.length >= 2) {
-            // Last date on row is maturity (Vencimento) when there are 2 dates (Emissão + Vencimento), or the single date
-            const matMatch = dates[dates.length - 1];
+            // Pick the chronologically latest date on the row as maturity (Vencimento)
+            let matMatch = dates[dates.length - 1];
+            let bestIso = '';
+            for (const dm of dates) {
+              const iso = parseExcelDate(dm[1]) || '';
+              if (iso > bestIso) {
+                bestIso = iso;
+                matMatch = dm;
+              }
+            }
             const maturity = normalizeShortDate(matMatch[1]);
             const beforeDate = txt.slice(0, dates[0].index).trim();
-            let afterDate = txt.slice(matMatch.index + matMatch[0].length).trim();
+            const lastDateEnd = dates[dates.length - 1].index + dates[dates.length - 1][0].length;
+            let afterDate = txt.slice(lastDateEnd).trim();
 
-            // Extract rate (Taxa) if present right after maturity date
+            // Extract rate (Taxa) if present right after date(s)
             let rate = '';
             const rateRx = /^((?:IPCA|CDI|IGP-?M|SELIC|PRE|PRÉ)\s*[+\-]?\s*[\d.,]+%?(?:\s*(?:DO\s+)?CDI|\s*a\.?a\.?)?|[\d.,]+%\s*(?:DO\s+)?(?:CDI|a\.?a\.?)|[\d.,]+%)/i;
             const rateMatch = afterDate.match(rateRx);
@@ -2926,21 +2940,36 @@
             // Extract numeric columns after maturity/rate
             const toks = extractBtgNumTokens(afterDate).filter(t => !t.isPct);
             if (toks.length >= 2) {
+              const vals = toks.map(t => t.value);
               let quantity = 1, price = 0, grossValue = 0, ir = 0, iof = 0, netValue = 0;
-              if (toks.length >= 6) {
-                const last6 = toks.slice(-6).map(t => t.value);
-                [quantity, price, grossValue, ir, iof, netValue] = last6;
-              } else if (toks.length === 5) {
-                const [q, p, g, tax, n] = toks.map(t => t.value);
-                quantity = q; price = p; grossValue = g; ir = tax; iof = 0; netValue = n;
-              } else if (toks.length === 4) {
-                const [q, p, g, n] = toks.map(t => t.value);
-                quantity = q; price = p; grossValue = g; ir = Math.max(0, g - n); iof = 0; netValue = n;
-              } else {
-                grossValue = toks[toks.length - 2].value;
-                netValue = toks[toks.length - 1].value;
-                ir = Math.max(0, grossValue - netValue);
-                price = grossValue;
+
+              // Smart alignment: search from right for (gross, ir, iof, net) satisfying gross - ir - iof ~= net
+              let matchedQuad = false;
+              for (let k = vals.length - 4; k >= 0; k--) {
+                const g = vals[k], taxIr = vals[k + 1], taxIof = vals[k + 2], n = vals[k + 3];
+                if (g > 0 && n > 0 && taxIr >= 0 && taxIof >= 0 && n <= g + 0.05 && Math.abs((g - taxIr - taxIof) - n) <= Math.max(1, g * 0.005)) {
+                  grossValue = g; ir = taxIr; iof = taxIof; netValue = n;
+                  if (k >= 2) { quantity = vals[k - 2]; price = vals[k - 1]; }
+                  else if (k === 1) { price = vals[0]; }
+                  matchedQuad = true;
+                  break;
+                }
+              }
+
+              if (!matchedQuad) {
+                if (vals.length >= 6) {
+                  [quantity, price, grossValue, ir, iof, netValue] = vals.slice(-6);
+                } else if (vals.length === 5) {
+                  [quantity, price, grossValue, ir, netValue] = vals;
+                } else if (vals.length === 4) {
+                  [quantity, price, grossValue, netValue] = vals;
+                  ir = Math.max(0, grossValue - netValue);
+                } else {
+                  grossValue = vals[vals.length - 2];
+                  netValue = vals[vals.length - 1];
+                  ir = Math.max(0, grossValue - netValue);
+                  price = grossValue;
+                }
               }
 
               // Sanity check: if netValue is 0 while grossValue > 0 and ir/iof are 0, fix
@@ -3151,6 +3180,7 @@
         calcNetTotal,
         netFlow: Number(netFlow.toFixed(2)),
         detectedFlows,
+        rfDebugLines,
         assets
       };
     }
@@ -3245,6 +3275,28 @@
       renderInvPreviewModalContent();
     }
 
+    function copyRfDebugLines() {
+      if (!pendingInvImport) return;
+      const rfAssets = pendingInvImport.assets.filter(a => a.assetClass === 'Renda Fixa')
+        .map(a => `${a.id} | ${a.name} | gross=${a.grossValue} | ir=${a.ir} | iof=${a.iof} | net=${a.netValue}`);
+      const report = [
+        '=== RENDA FIXA PARSED ===',
+        ...rfAssets,
+        '',
+        '=== RENDA FIXA RAW LINES ===',
+        ...(pendingInvImport.rfDebugLines || [])
+      ].join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(report).then(() => {
+          showToast('Diagnóstico de Renda Fixa copiado! Cole no chat para ajuste exato.', 'success');
+        }).catch(() => {
+          prompt('Copie o diagnóstico de Renda Fixa:', report);
+        });
+      } else {
+        prompt('Copie o diagnóstico de Renda Fixa:', report);
+      }
+    }
+
     function renderInvPreviewModalContent() {
       if (!pendingInvImport) return;
       const month = document.getElementById('inv-prev-month').value || pendingInvImport.month;
@@ -3259,6 +3311,28 @@
       const diffNet = calcNet - pdfNet;
       const isClose = Math.abs(diffNet) < 1.0;
 
+      const byClassMap = [
+        { label: 'Fundos de Investimento', sumKey: 'FUNDOS DE INVESTIMENTO' },
+        { label: 'Renda Fixa', sumKey: 'RENDA FIXA' },
+        { label: 'Renda Variável', sumKey: 'RENDA VARIAVEL' },
+        { label: 'Conta Corrente', sumKey: 'CONTA CORRENTE' }
+      ];
+      const classCheckHtml = byClassMap.map(m => {
+        const calcC = pendingInvImport.assets.filter(a => a.assetClass === m.label).reduce((s, a) => s + (a.netValue || 0), 0);
+        const sumEntry = pendingInvImport.summary.byMarket && pendingInvImport.summary.byMarket[m.sumKey];
+        const sumC = sumEntry ? (sumEntry.net ?? sumEntry.gross ?? null) : null;
+        const diffC = sumC !== null ? calcC - sumC : null;
+        const okC = diffC !== null && Math.abs(diffC) < 1.0;
+        return `
+          <div class="flex items-center justify-between text-[11px] bg-[#081812] border ${okC ? 'border-[#122b20]' : (diffC !== null ? 'border-amber-500/40' : 'border-[#122b20]')} rounded-lg px-2.5 py-1.5">
+            <span class="text-slate-300 truncate">${m.label}</span>
+            <span class="font-medium shrink-0 ml-2 ${okC ? 'text-emerald-400' : (diffC !== null ? 'text-amber-300' : 'text-slate-300')}">
+              ${formatBRL(calcC)}${sumC !== null ? ` / ${formatBRL(sumC)} (${okC ? 'OK' : (diffC > 0 ? '+' : '') + formatBRL(diffC)})` : ''}
+            </span>
+          </div>
+        `;
+      }).join('');
+
       document.getElementById('inv-prev-validation').innerHTML = `
         <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
           <span class="text-[11px] uppercase text-slate-400 font-medium">Total Calculado (Ativos)</span>
@@ -3271,10 +3345,14 @@
           <p class="text-[11px] text-slate-400">Bruto: ${formatBRL(pdfGross)}</p>
         </div>
         <div class="bg-[#040d09] border ${isClose ? 'border-emerald-500/40' : 'border-amber-500/40'} rounded-xl p-3.5">
-          <span class="text-[11px] uppercase text-slate-400 font-medium">Validação Cruzada</span>
-          <p class="text-lg font-bold mt-1 ${isClose ? 'text-emerald-400' : 'text-amber-300'}">${isClose ? 'Conferido' : formatBRL(diffNet)}</p>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] uppercase text-slate-400 font-medium">Validação Cruzada</span>
+            ${!isClose ? `<button type="button" onclick="copyRfDebugLines()" class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">Copiar diagnóstico RF</button>` : ''}
+          </div>
+          <p class="text-lg font-bold mt-1 ${isClose ? 'text-emerald-400' : 'text-amber-300'}">${isClose ? 'Conferido' : (diffNet > 0 ? '+' : '') + formatBRL(diffNet)}</p>
           <p class="text-[11px] text-slate-400">${isClose ? 'Soma dos ativos bate com o Sumário' : 'Diferença entre ativos lidos e Sumário'}</p>
         </div>
+        <div class="md:col-span-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">${classCheckHtml}</div>
       `;
 
       // Flows box
