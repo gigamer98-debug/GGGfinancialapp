@@ -681,17 +681,30 @@
           </div>
         </div>
 
-        <!-- Charts Row 2: Cumulative Return Curve -->
+        <!-- Monthly Portfolio History: Returns & Wealth Evolution -->
         <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="font-semibold text-white">Curva de Rentabilidade Acumulada (%)</h3>
-              <p class="text-xs text-slate-400">Retorno encadeado por cota (Modified Dietz ajustado por aportes e retiradas externas)</p>
+              <h3 class="font-semibold text-white">Histórico Mensal — Rentabilidade & Evolução Patrimonial</h3>
+              <p class="text-xs text-slate-400">Rentabilidade da carteira e evolução do patrimônio mês a mês. Clique em qualquer mês para selecioná-lo no dashboard.</p>
             </div>
             <span id="inv-months-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-medium">0 meses</span>
           </div>
-          <div class="h-64 relative">
-            <canvas id="inv-chart-return"></canvas>
+          <div class="overflow-x-auto border border-[#122b20] rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-[#040d09] text-slate-400 uppercase border-b border-[#122b20]">
+                <tr>
+                  <th class="py-3 px-3">Mês</th>
+                  <th class="py-3 px-3 text-right">Patrimônio Líquido</th>
+                  <th class="py-3 px-3 text-right">Evolução (R$ / %)</th>
+                  <th class="py-3 px-3 text-right">Fluxo Externo</th>
+                  <th class="py-3 px-3 text-right">Ganho Líquido</th>
+                  <th class="py-3 px-3 text-right">Rentab. Mês</th>
+                  <th class="py-3 px-3 text-right">Acumulada (ITD)</th>
+                </tr>
+              </thead>
+              <tbody id="inv-monthly-history-tbody" class="divide-y divide-[#122b20]"></tbody>
+            </table>
           </div>
         </div>
 
@@ -3773,10 +3786,10 @@
       document.getElementById('inv-kpi-ret-cum-sub').textContent = `Desde ${formatMonthLabel(series[0].month)} (${series.length} ${series.length === 1 ? 'mês' : 'meses'})`;
       document.getElementById('inv-months-badge').textContent = `${series.length} ${series.length === 1 ? 'mês' : 'meses'}`;
 
-      // Charts
+      // Charts & Monthly History
       renderInvEvolutionChart(series);
       renderInvAllocationChart(point);
-      renderInvReturnChart(series);
+      renderInvMonthlyHistory(series, selectedMonth);
 
       // Class Returns Table (Mês, 12M, ITD), Assets Table & Snapshots
       renderInvClassReturnsTable(series, selectedMonth, broker);
@@ -4092,55 +4105,91 @@
       }).join('');
     }
 
-    function renderInvReturnChart(series) {
-      if (invCharts.returns) invCharts.returns.destroy();
-      const ctx = document.getElementById('inv-chart-return');
-      const labels = series.map(s => formatMonthLabel(s.month));
+    function selectInvMonth(month) {
+      const sel = document.getElementById('inv-month-select');
+      if (sel && month) {
+        sel.value = month;
+        renderInvestmentsDashboard();
+      }
+    }
 
-      invCharts.returns = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [
-            {
-              label: 'Rentabilidade Acumulada (%)',
-              data: series.map(s => Number(s.cumReturnPct.toFixed(2))),
-              borderColor: '#007a49',
-              backgroundColor: 'rgba(0, 96, 57, 0.25)',
-              fill: true,
-              borderWidth: 2.5,
-              tension: 0.3,
-              pointRadius: 4,
-              pointBackgroundColor: '#2fa06e'
-            },
-            {
-              label: 'Rentabilidade no Mês (%)',
-              data: series.map(s => s.monthReturnPct !== null ? Number(s.monthReturnPct.toFixed(2)) : 0),
-              borderColor: '#c9a84c',
-              borderDash: [5, 5],
-              fill: false,
-              borderWidth: 2,
-              tension: 0.3,
-              pointRadius: 3
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { labels: { color: '#8ea89a', font: { size: 11 } } },
-            tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${formatPctSigned(c.raw)}` } }
-          },
-          scales: {
-            x: { grid: { display: false }, ticks: { color: '#8ea89a' } },
-            y: {
-              grid: { color: 'rgba(142, 168, 154, 0.08)' },
-              ticks: { color: '#8ea89a', callback: v => v.toFixed(1) + '%' }
-            }
-          }
-        }
-      });
+    function renderInvMonthlyHistory(series, selectedMonth) {
+      const tbody = document.getElementById('inv-monthly-history-tbody');
+      if (!tbody) return;
+      if (!series.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">Nenhum mês importado ainda.</td></tr>`;
+        return;
+      }
+
+      const monthFullNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+      const fmtFullMonth = (ym) => {
+        const [y, m] = ym.split('-');
+        return `${monthFullNames[parseInt(m, 10) - 1] || m} / ${y}`;
+      };
+
+      const rowsHtml = series.map(s => {
+        const isSelected = s.month === selectedMonth;
+        const varCls = s.variationBrl !== null ? (s.variationBrl >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500';
+        const gainCls = s.monthGainBrl !== null ? (s.monthGainBrl >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500';
+        const retCls = s.monthReturnPct !== null ? (s.monthReturnPct >= 0 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300') : 'bg-slate-800 text-slate-400';
+        const cumCls = s.cumReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400';
+        const flowTxt = s.netFlow !== 0 ? `${s.netFlow > 0 ? '+' : ''}${formatBRL(s.netFlow)}` : formatBRL(0);
+
+        return `
+          <tr onclick="selectInvMonth('${s.month}')" class="cursor-pointer transition ${isSelected ? 'bg-emerald-600/15 hover:bg-emerald-600/20' : 'hover:bg-slate-800/30'}">
+            <td class="py-3 px-3 whitespace-nowrap">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold ${isSelected ? 'text-emerald-300' : 'text-white'}">${fmtFullMonth(s.month)}</span>
+                ${isSelected ? `<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-semibold uppercase">Atual</span>` : ''}
+              </div>
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              <div class="font-semibold text-white">${formatBRL(s.netTotal)}</div>
+              <div class="text-[10px] text-slate-400">Bruto: ${formatBRL(s.grossTotal)}</div>
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              ${s.variationBrl !== null ? `
+                <div class="font-semibold ${varCls}">${s.variationBrl > 0 ? '+' : ''}${formatBRL(s.variationBrl)}</div>
+                <div class="text-[10px] text-slate-400">${formatPctSigned(s.variationPct)}</div>
+              ` : `<span class="text-slate-500">—</span>`}
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap ${s.netFlow > 0 ? 'text-emerald-400' : (s.netFlow < 0 ? 'text-rose-400' : 'text-slate-400')}">${flowTxt}</td>
+            <td class="py-3 px-3 text-right font-semibold whitespace-nowrap ${gainCls}">
+              ${s.monthGainBrl !== null ? `${s.monthGainBrl > 0 ? '+' : ''}${formatBRL(s.monthGainBrl)}` : '—'}
+            </td>
+            <td class="py-3 px-3 text-right whitespace-nowrap">
+              <span class="inline-block px-2 py-0.5 rounded-md font-semibold ${retCls}">${formatPctSigned(s.monthReturnPct)}</span>
+            </td>
+            <td class="py-3 px-3 text-right font-semibold whitespace-nowrap ${cumCls}">${formatPctSigned(s.cumReturnPct)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Summary Row across entire period
+      const first = series[0];
+      const last = series[series.length - 1];
+      const baseStart = first.prevNetTotal !== null && first.prevNetTotal > 0 ? first.prevNetTotal : first.netTotal;
+      const totalVarBrl = last.netTotal - baseStart;
+      const totalVarPct = baseStart > 0 ? (totalVarBrl / baseStart) * 100 : null;
+      const totalFlow = series.reduce((acc, s) => acc + (s.netFlow || 0), 0);
+      const totalGain = series.reduce((acc, s) => acc + (s.monthGainBrl || 0), 0);
+
+      const totalRowHtml = `
+        <tr class="bg-[#040d09]/90 border-t-2 border-emerald-600/40">
+          <td class="py-3 px-3 font-bold text-white whitespace-nowrap">Acumulado (${series.length} ${series.length === 1 ? 'mês' : 'meses'})</td>
+          <td class="py-3 px-3 text-right font-bold text-white whitespace-nowrap">${formatBRL(last.netTotal)}</td>
+          <td class="py-3 px-3 text-right whitespace-nowrap">
+            <div class="font-bold ${totalVarBrl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${totalVarBrl > 0 ? '+' : ''}${formatBRL(totalVarBrl)}</div>
+            <div class="text-[10px] text-slate-400">${formatPctSigned(totalVarPct)}</div>
+          </td>
+          <td class="py-3 px-3 text-right font-semibold whitespace-nowrap ${totalFlow > 0 ? 'text-emerald-400' : (totalFlow < 0 ? 'text-rose-400' : 'text-slate-400')}">${totalFlow > 0 ? '+' : ''}${formatBRL(totalFlow)}</td>
+          <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${totalGain >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${totalGain > 0 ? '+' : ''}${formatBRL(totalGain)}</td>
+          <td class="py-3 px-3 text-right text-slate-500 whitespace-nowrap">—</td>
+          <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${last.cumReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatPctSigned(last.cumReturnPct)}</td>
+        </tr>
+      `;
+
+      tbody.innerHTML = rowsHtml + totalRowHtml;
     }
 
     function renderInvAssetsTable() {
