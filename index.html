@@ -3302,18 +3302,21 @@
           const dateMatch = txt.match(/\b(\d{2}\/\d{2}\/\d{2,4})\b/);
           if (!dateMatch) continue;
           const isExternal = /\b(CIP|TED|PIX|DOC)\b|DEBITO\s+EM\s+C\/C|CREDITO\s+EM\s+C\/C|DEPOSITO|RETIRADA|TRANSFERENCIA/.test(norm);
-          const isInternalTrade = /COMPRA|VENDA|APLICACAO|RESGATE|DIVIDEND|JCP|JUROS|RENDIMENTO|CUPOM|AMORTIZ|LIQUIDACAO|CORRETAGEM|EMOLUMENT|TAXA|IOF|IRRF|SALDO\s+ANTERIOR|SALDO\s+FINAL/.test(norm);
+          const isInternalTrade = /LIQ\.?\s*BOLSA|MARGEM|GARANTIA|CBLC|BMF|AJUSTE\s+DIARIO|COMPRA|VENDA|APLICACAO|RESGATE|DIVIDEND|JCP|JUROS|RENDIMENTO|CUPOM|AMORTIZ|LIQUIDACAO|CORRETAGEM|EMOLUMENT|TAXA|IOF|IRRF|SALDO\s+ANTERIOR|SALDO\s+FINAL/.test(norm);
           if (isExternal && !isInternalTrade) {
             const afterDate = txt.slice(dateMatch.index + dateMatch[0].length);
             const toks = extractBtgNumTokens(afterDate).filter(t => !t.isPct && !t.isDash);
             if (toks.length >= 1) {
               // On BTG CC Movimentação: columns are usually Data | Histórico | Valor | Saldo
               // If 2 numbers on line (Valor + Saldo), the first is the movement amount
-              let amount = toks.length >= 2 ? toks[0].value : toks[toks.length - 1].value;
-              const isDebitWord = /DEBITO|SAIDA|RETIRADA|ENVIO|PAGAMENTO/.test(norm);
-              const isCreditWord = /CREDITO|ENTRADA|DEPOSITO|RECEBIMENTO/.test(norm);
-              if (isDebitWord && amount > 0) amount = -amount;
-              if (isCreditWord && amount < 0) amount = Math.abs(amount);
+              const rawTok = toks.length >= 2 ? toks[0] : toks[toks.length - 1];
+              let amount = rawTok.value;
+              const hasExplicitMinus = String(rawTok.raw || '').trim().startsWith('-');
+              if (!hasExplicitMinus) {
+                const isDebitWord = /DEBITO|SAIDA|RETIRADA|ENVIO|PAGAMENTO/.test(norm);
+                const isCreditWord = /CREDITO|ENTRADA|DEPOSITO|RECEBIMENTO/.test(norm);
+                if (isDebitWord && !isCreditWord && amount > 0) amount = -amount;
+              }
 
               const descClean = afterDate.replace(/-?\d{1,3}(?:\.\d{3})*,\d+/g, '').replace(/\s+/g, ' ').trim();
               detectedFlows.push({
