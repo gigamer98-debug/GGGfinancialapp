@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GGG Financials — Controle de Gastos Pessoais</title>
+  <title>GGG Financials — Gastos & Investimentos</title>
 
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -77,6 +77,9 @@
   <!-- SheetJS (XLSX/XLS/CSV) via CDN -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
 
+  <!-- PDF.js via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
   <style>
     body {
       font-family: 'Inter', sans-serif;
@@ -104,23 +107,27 @@
         </div>
         <div class="hidden sm:block">
           <h1 class="font-bold text-base leading-none text-white tracking-tight">GGG Financials</h1>
-          <p class="text-[11px] text-slate-400 mt-0.5">Controle de Gastos</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Gastos & Patrimônio</p>
         </div>
       </div>
 
-      <!-- 3 Main Tabs -->
-      <nav class="flex items-center gap-1 bg-[#081812] p-1 rounded-xl border border-[#122b20]">
-        <button data-tab="dashboard" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2">
+      <!-- 4 Main Tabs -->
+      <nav class="flex items-center gap-1 bg-[#081812] p-1 rounded-xl border border-[#122b20] overflow-x-auto max-w-full">
+        <button data-tab="dashboard" class="tab-btn px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
           <span>Dashboard</span>
         </button>
-        <button data-tab="transactions" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2">
+        <button data-tab="transactions" class="tab-btn px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="list" class="w-4 h-4"></i>
           <span>Lançamentos</span>
         </button>
-        <button data-tab="import" class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2">
+        <button data-tab="import" class="tab-btn px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 whitespace-nowrap">
           <i data-lucide="upload-cloud" class="w-4 h-4"></i>
           <span>Importar & Regras</span>
+        </button>
+        <button data-tab="investments" class="tab-btn px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="landmark" class="w-4 h-4"></i>
+          <span>Patrimônio / Investimentos</span>
         </button>
       </nav>
 
@@ -506,7 +513,311 @@
       </div>
     </section>
 
+    <!-- =================================================================== -->
+    <!-- TAB 4: PATRIMÔNIO / INVESTIMENTOS                                   -->
+    <!-- =================================================================== -->
+    <section id="tab-investments" class="tab-section hidden space-y-6">
+      <!-- Top Controls -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold text-white tracking-tight">Patrimônio & Investimentos</h2>
+          <p class="text-sm text-slate-400 mt-0.5">Consolidação mensal de carteira, evolução patrimonial e rentabilidade real por corretora.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="inv-month-select" onchange="renderInvestmentsDashboard()" class="bg-[#081812] border border-[#122b20] rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+            <option value="">Sem meses importados</option>
+          </select>
+
+          <select id="inv-broker-select" onchange="renderInvestmentsDashboard()" class="bg-[#081812] border border-[#122b20] rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+            <option value="ALL">Todas as corretoras</option>
+            <option value="BTG">BTG Pactual</option>
+            <option value="Avenue">Avenue (em breve)</option>
+            <option value="Clear">Clear (em breve)</option>
+          </select>
+
+          <label class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition shadow-lg shadow-emerald-600/20 cursor-pointer">
+            <i data-lucide="file-up" class="w-4 h-4"></i>
+            <span>Importar Extrato PDF (BTG)</span>
+            <input type="file" id="inv-pdf-input" accept=".pdf" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Empty State (when no snapshots imported) -->
+      <div id="inv-empty" class="bg-[#081812] border border-dashed border-slate-700 rounded-2xl p-10 text-center space-y-4">
+        <div id="inv-dropzone" class="max-w-lg mx-auto border-2 border-dashed border-slate-700 hover:border-emerald-500 bg-[#040d09]/70 rounded-2xl p-8 transition cursor-pointer">
+          <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="landmark" class="w-7 h-7"></i>
+          </div>
+          <h3 class="text-lg font-semibold text-white">Nenhum extrato de investimentos importado</h3>
+          <p class="text-sm text-slate-400 mt-1">Arraste o PDF do <strong>Extrato Mensal BTG Pactual</strong> aqui ou clique para selecionar. Leitura 100% local no navegador.</p>
+          <p class="text-[11px] text-slate-500 mt-2">Suporta BTG Pactual • Estrutura pronta para Avenue e Clear</p>
+        </div>
+      </div>
+
+      <!-- Investment Dashboard Content -->
+      <div id="inv-content" class="hidden space-y-6">
+        <!-- 4 KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
+              <span>PATRIMÔNIO LÍQUIDO</span>
+              <i data-lucide="landmark" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <p id="inv-kpi-net" class="text-2xl font-bold text-white">R$ 0,00</p>
+            <p id="inv-kpi-gross" class="text-xs text-slate-400 mt-1">Bruto: R$ 0,00</p>
+          </div>
+
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
+              <span>VARIAÇÃO NO MÊS</span>
+              <i data-lucide="arrow-up-right" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <p id="inv-kpi-var-brl" class="text-2xl font-bold text-white">R$ 0,00</p>
+            <p id="inv-kpi-var-sub" class="text-xs text-slate-400 mt-1">0,00% • Fluxo: R$ 0,00</p>
+          </div>
+
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
+              <span>RENTABILIDADE NO MÊS</span>
+              <i data-lucide="percent" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <p id="inv-kpi-ret-month" class="text-2xl font-bold text-emerald-400">0,00%</p>
+            <p id="inv-kpi-ret-month-sub" class="text-xs text-slate-400 mt-1">Modified Dietz • Ganho: R$ 0,00</p>
+          </div>
+
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
+              <span>RENTABILIDADE ACUMULADA</span>
+              <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <p id="inv-kpi-ret-cum" class="text-2xl font-bold text-emerald-400">0,00%</p>
+            <p id="inv-kpi-ret-cum-sub" class="text-xs text-slate-400 mt-1">Encadeada por cota</p>
+          </div>
+        </div>
+
+        <!-- Charts Row 1: Evolution + Allocation -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
+            <div>
+              <h3 class="font-semibold text-white">Evolução Patrimonial</h3>
+              <p class="text-xs text-slate-400">Patrimônio líquido mês a mês empilhado por classe de ativo</p>
+            </div>
+            <div class="h-72 relative">
+              <canvas id="inv-chart-evolution"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-semibold text-white">Alocação da Carteira</h3>
+                <p class="text-xs text-slate-400">Distribuição do patrimônio líquido</p>
+              </div>
+              <div class="inline-flex rounded-xl bg-[#040d09] p-1 border border-[#122b20] text-[11px]">
+                <button id="inv-alloc-class" onclick="setInvAllocMode('class')" class="px-2.5 py-1 rounded-lg font-medium transition bg-emerald-600 text-white">Classe</button>
+                <button id="inv-alloc-broker" onclick="setInvAllocMode('broker')" class="px-2.5 py-1 rounded-lg font-medium transition text-slate-400 hover:text-white">Corretora</button>
+              </div>
+            </div>
+            <div class="h-52 relative">
+              <canvas id="inv-chart-allocation"></canvas>
+            </div>
+            <div id="inv-allocation-list" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Charts Row 2: Cumulative Return Curve -->
+        <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-semibold text-white">Curva de Rentabilidade Acumulada (%)</h3>
+              <p class="text-xs text-slate-400">Retorno encadeado por cota (Modified Dietz ajustado por aportes e retiradas externas)</p>
+            </div>
+            <span id="inv-months-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-medium">0 meses</span>
+          </div>
+          <div class="h-64 relative">
+            <canvas id="inv-chart-return"></canvas>
+          </div>
+        </div>
+
+        <!-- Detailed Assets Table -->
+        <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-semibold text-white">Carteira Detalhada de Ativos</h3>
+              <p class="text-xs text-slate-400">Comparação automática mês a mês por identificador estável. Clique no ícone de ajuste para informar aporte/resgate pontual no ativo.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="inv-filter-class" onchange="renderInvAssetsTable()" class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                <option value="ALL">Todas as classes</option>
+                <option value="Fundos de Investimento">Fundos de Investimento</option>
+                <option value="Renda Fixa">Renda Fixa</option>
+                <option value="Renda Variável">Renda Variável</option>
+                <option value="Conta Corrente">Conta Corrente</option>
+              </select>
+              <input id="inv-filter-search" oninput="renderInvAssetsTable()" type="text" placeholder="Buscar ativo ou código..." class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500 w-44 sm:w-52" />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-[#122b20] rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-[#040d09] text-slate-400 uppercase border-b border-[#122b20]">
+                <tr>
+                  <th class="py-3 px-3">Ativo</th>
+                  <th class="py-3 px-2">Classe</th>
+                  <th class="py-3 px-2">Corretora</th>
+                  <th class="py-3 px-2 text-right">Qtd</th>
+                  <th class="py-3 px-2 text-right">Preço</th>
+                  <th class="py-3 px-2 text-right">Saldo Bruto</th>
+                  <th class="py-3 px-2 text-right">Saldo Líquido</th>
+                  <th class="py-3 px-2 text-right">% Cart.</th>
+                  <th class="py-3 px-2 text-right">Mês Ant.</th>
+                  <th class="py-3 px-2 text-right">Ganho/Perda</th>
+                  <th class="py-3 px-2 text-right">Rentab. (Mês / Acum.)</th>
+                  <th class="py-3 px-2 text-right">Fluxo</th>
+                </tr>
+              </thead>
+              <tbody id="inv-assets-tbody" class="divide-y divide-[#122b20]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Imported Snapshots Manager -->
+        <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-semibold text-white">Snapshots Mensais Importados</h3>
+              <p class="text-xs text-slate-400">Ajuste o fluxo externo líquido de um mês ou remova o snapshot de uma corretora específica sem afetar o restante.</p>
+            </div>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-medium cursor-pointer transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Importar outro PDF
+              <input type="file" accept=".pdf" onchange="handleInvPdfUpload(event.target.files)" class="hidden" />
+            </label>
+          </div>
+          <div id="inv-snapshots-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
   </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: PRÉ-VISUALIZAÇÃO DA IMPORTAÇÃO DE INVESTIMENTOS (PDF BTG)      -->
+  <!-- ===================================================================== -->
+  <div id="inv-preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5">
+    <div class="bg-[#081812] border border-[#122b20] rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl">
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-[#122b20] flex items-center justify-between gap-3 shrink-0">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="file-check-2" class="w-5 h-5 text-emerald-400"></i>
+            Pré-visualização do Extrato de Investimentos
+          </h3>
+          <p id="inv-prev-filename" class="text-xs text-slate-400 mt-0.5">extrato.pdf</p>
+        </div>
+        <button onclick="closeInvPreviewModal()" class="text-slate-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- Controls: Month, Broker, Net Flow -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
+            <label class="block text-[11px] font-medium uppercase tracking-wide text-slate-400 mb-1.5">Mês de Referência</label>
+            <input id="inv-prev-month" type="month" class="w-full bg-[#081812] border border-[#122b20] rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
+            <label class="block text-[11px] font-medium uppercase tracking-wide text-slate-400 mb-1.5">Corretora</label>
+            <select id="inv-prev-broker" class="w-full bg-[#081812] border border-[#122b20] rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+              <option value="BTG">BTG Pactual</option>
+              <option value="Avenue">Avenue</option>
+              <option value="Clear">Clear</option>
+            </select>
+          </div>
+          <div class="bg-[#040d09] border border-emerald-600/40 rounded-xl p-3.5">
+            <label class="block text-[11px] font-medium uppercase tracking-wide text-slate-400 mb-1.5">Fluxo Externo Líquido (R$)</label>
+            <input id="inv-prev-netflow" type="number" step="0.01" class="w-full bg-[#081812] border border-[#122b20] rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <p class="text-[10px] text-slate-400 mt-1">Positivo = aporte • Negativo = retirada (editável)</p>
+          </div>
+        </div>
+
+        <!-- Cross-Validation Cards: Calculated vs PDF Summary -->
+        <div id="inv-prev-validation" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+
+        <!-- Detected External Flows -->
+        <div id="inv-prev-flows-box" class="hidden bg-[#040d09] border border-[#122b20] rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-300">Movimentações Externas Detectadas (CIP / TED / PIX)</span>
+            <span id="inv-prev-flows-sum" class="text-xs font-semibold text-emerald-400">R$ 0,00</span>
+          </div>
+          <div id="inv-prev-flows-list" class="text-[11px] text-slate-400 space-y-1 max-h-24 overflow-y-auto"></div>
+        </div>
+
+        <!-- Parsed Assets Table -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-white">Ativos Extraídos (<span id="inv-prev-count">0</span>)</span>
+            <span class="text-[11px] text-slate-400">Revise antes de confirmar a importação</span>
+          </div>
+          <div class="overflow-x-auto max-h-72 overflow-y-auto border border-[#122b20] rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-[#040d09] text-slate-400 uppercase sticky top-0">
+                <tr>
+                  <th class="py-2 px-3">Classe</th>
+                  <th class="py-2 px-3">Ativo / Código</th>
+                  <th class="py-2 px-2 text-right">Qtd</th>
+                  <th class="py-2 px-2 text-right">Preço</th>
+                  <th class="py-2 px-2 text-right">Bruto</th>
+                  <th class="py-2 px-2 text-right">IR + IOF</th>
+                  <th class="py-2 px-2 text-right">Líquido</th>
+                  <th class="py-2 px-2 text-right">Mês %</th>
+                  <th class="py-2 px-2 text-right"></th>
+                </tr>
+              </thead>
+              <tbody id="inv-prev-tbody" class="divide-y divide-[#122b20]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-5 py-4 border-t border-[#122b20] flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <span id="inv-prev-overwrite-warn" class="text-xs text-amber-300 hidden">Atenção: já existe um snapshot deste mês/corretora e ele será substituído.</span>
+        <div class="flex items-center gap-2 ml-auto">
+          <button onclick="closeInvPreviewModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Cancelar</button>
+          <button onclick="confirmInvImport()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-600/20">Confirmar Importação</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: AJUSTE DE FLUXO PONTUAL NO ATIVO                               -->
+  <!-- ===================================================================== -->
+  <div id="inv-asset-flow-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-[#081812] border border-[#122b20] rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Aporte / Resgate no Ativo</h3>
+        <button onclick="closeAssetFlowModal()" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p id="inv-af-name" class="text-xs text-slate-300 font-medium"></p>
+      <form onsubmit="saveAssetFlow(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Fluxo no mês (R$)</label>
+          <input id="inv-af-value" type="number" step="0.01" required class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          <p class="text-[11px] text-slate-400 mt-1">Informe positivo para compra/aporte (ex: 5000) ou negativo para venda/resgate (ex: -2000). Use 0 para limpar.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeAssetFlowModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Salvar Fluxo</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- ===================================================================== -->
   <!-- MODAL: NOVO LANÇAMENTO MANUAL                                         -->
@@ -583,6 +894,11 @@
     // CONSTANTS & DEFAULT RULES
     // =========================================================================
     const STORAGE_KEY = 'finpulse_expenses_v2';
+    const INV_STORAGE_KEY = 'finpulse_investments_v1';
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
 
     const CATEGORIES = [
       'Alimentação',
@@ -1477,6 +1793,7 @@
       if (tab === 'dashboard') { populateDashboardMonths(); renderDashboard(); }
       if (tab === 'transactions') { populateTransactionFilters(); renderTransactions(); }
       if (tab === 'import') { renderUploadHistory(); renderRules(); }
+      if (tab === 'investments') { populateInvMonths(); renderInvestmentsDashboard(); }
       lucide.createIcons();
     }
 
@@ -2028,14 +2345,18 @@
     }
 
     function exportBackup() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const payload = {
+        ...state,
+        investments: invState
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `ggg-financials-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Backup JSON exportado!', 'success');
+      showToast('Backup JSON exportado (Gastos + Investimentos)!', 'success');
     }
 
     function importBackup(e) {
@@ -2050,8 +2371,12 @@
           if (Array.isArray(parsed.rules)) state.rules = parsed.rules;
           state.uploads = Array.isArray(parsed.uploads) ? parsed.uploads : [];
           saveState();
+          if (parsed.investments && typeof parsed.investments.snapshots === 'object') {
+            invState = { snapshots: parsed.investments.snapshots };
+            saveInvState();
+          }
           showToast('Backup restaurado com sucesso!', 'success');
-          switchTab('dashboard');
+          switchTab(currentTab === 'investments' ? 'investments' : 'dashboard');
         } catch {
           showToast('Arquivo de backup inválido.', 'error');
         }
@@ -2126,10 +2451,1493 @@
     }
 
     // =========================================================================
+    // PATRIMÔNIO & INVESTIMENTOS — PERSISTENCE, BTG PDF PARSER & ANALYTICS
+    // =========================================================================
+    let invState = { snapshots: {} };
+    let invAllocMode = 'class'; // 'class' | 'broker'
+    let pendingInvImport = null;
+    let activeAssetFlowTarget = null; // { month, broker, assetId }
+    const invCharts = {};
+
+    const INV_CLASS_ORDER = [
+      'Fundos de Investimento',
+      'Renda Fixa',
+      'Renda Variável',
+      'Conta Corrente'
+    ];
+    const INV_CLASS_COLORS = {
+      'Fundos de Investimento': '#006039',
+      'Renda Fixa': '#2fa06e',
+      'Renda Variável': '#c9a84c',
+      'Conta Corrente': '#38bdf8'
+    };
+    const INV_BROKER_COLORS = {
+      'BTG': '#006039',
+      'Avenue': '#c9a84c',
+      'Clear': '#38bdf8'
+    };
+
+    function loadInvState() {
+      try {
+        const raw = localStorage.getItem(INV_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.snapshots && typeof parsed.snapshots === 'object') {
+            invState = { snapshots: parsed.snapshots };
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Erro ao ler investimentos do localStorage:', e);
+      }
+      invState = { snapshots: {} };
+      saveInvState();
+    }
+
+    function saveInvState() {
+      try {
+        localStorage.setItem(INV_STORAGE_KEY, JSON.stringify(invState));
+      } catch (e) {
+        showToast('Erro ao salvar investimentos no navegador.', 'error');
+      }
+    }
+
+    function formatPctSigned(val) {
+      if (val === null || val === undefined || isNaN(val)) return '—';
+      const n = Number(val);
+      const sign = n > 0 ? '+' : '';
+      return `${sign}${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+    }
+
+    function formatQty(val) {
+      if (val === null || val === undefined || isNaN(val)) return '—';
+      const n = Number(val);
+      if (Math.abs(n - Math.round(n)) < 1e-6) return Math.round(n).toLocaleString('pt-BR');
+      return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+    }
+
+    function formatPrice(val) {
+      if (val === null || val === undefined || isNaN(val)) return '—';
+      const n = Number(val);
+      const maxDec = Math.abs(n) < 20 ? 4 : 2;
+      return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: maxDec });
+    }
+
+    // --- BTG PDF Text Normalization (handles \u0000 for 'a' and 'fi' ligatures) ---
+    function fixBtgText(str) {
+      if (!str) return '';
+      let s = String(str);
+      // 1. Replace common 'fi' ligatures encoded as \u0000
+      s = s
+        .replace(/\u0000x/gi, 'fix')
+        .replace(/\u0000nanc/gi, 'financ')
+        .replace(/con\u0000/gi, 'confi')
+        .replace(/o\u0000c/gi, 'ofic')
+        .replace(/per\u0000l/gi, 'perfil')
+        .replace(/certi\u0000c/gi, 'certific')
+        .replace(/identi\u0000c/gi, 'identific')
+        .replace(/simpli\u0000c/gi, 'simplific')
+        .replace(/classi\u0000c/gi, 'classific')
+        .replace(/especi\u0000c/gi, 'especific')
+        .replace(/bene\u0000c/gi, 'benefic')
+        .replace(/gr[\u0000aá]\u0000c/gi, 'gráfic')
+        .replace(/de\u0000n/gi, 'defin')
+        .replace(/re\u0000n/gi, 'refin')
+        .replace(/\u0000nal/gi, 'final')
+        .replace(/\u0000lial/gi, 'filial')
+        .replace(/portf[oó]lio/gi, 'Portfólio');
+      // 2. Remaining \u0000 in BTG PDFs are lowercase 'a'
+      s = s.replace(/\u0000/g, 'a');
+      // 3. Normalize whitespace
+      return s.replace(/\s+/g, ' ').trim();
+    }
+
+    function parseBtgNumber(raw) {
+      if (raw === null || raw === undefined) return NaN;
+      let s = String(raw).trim();
+      if (!s || s === '-' || s === '–' || s === '—' || s.toUpperCase() === 'N/A') return 0;
+      s = s.replace(/R\$/gi, '').replace(/%/g, '').replace(/\s+/g, '');
+      if (s.startsWith('(') && s.endsWith(')')) s = '-' + s.slice(1, -1);
+      if (s.includes('.') && s.includes(',')) {
+        if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
+        else s = s.replace(/,/g, '');
+      } else if (s.includes(',')) {
+        s = s.replace(',', '.');
+      }
+      const n = parseFloat(s);
+      return isNaN(n) ? NaN : n;
+    }
+
+    function extractBtgNumTokens(str) {
+      // Strip dates and CNPJs first so they never get parsed as numeric columns
+      const cleaned = String(str || '')
+        .replace(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g, ' ')
+        .replace(/\b\d{2}\/\d{2}\/\d{2,4}\b/g, ' ')
+        .replace(/R\$/gi, ' ');
+      const tokens = [];
+      const rx = /(?:^|\s)(-?\d{1,3}(?:\.\d{3})*,\d+%?|-?\d+(?:,\d+)?%|-\s*(?=\s|$)|(?<![A-Za-z0-9/.-])-?\d+(?=\s|$))/g;
+      let m;
+      while ((m = rx.exec(cleaned)) !== null) {
+        const raw = m[1].trim();
+        if (raw === '-') {
+          tokens.push({ raw, value: 0, isDash: true, isPct: false });
+        } else {
+          const val = parseBtgNumber(raw);
+          if (!isNaN(val)) {
+            tokens.push({ raw, value: val, isDash: false, isPct: raw.endsWith('%') });
+          }
+        }
+      }
+      return tokens;
+    }
+
+    function normalizeShortDate(dStr) {
+      if (!dStr) return '';
+      const m = String(dStr).match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+      if (!m) return dStr;
+      const yy = m[3].length === 4 ? m[3].slice(2) : m[3];
+      return `${m[1]}/${m[2]}/${yy}`;
+    }
+
+    async function extractPdfLines(pdf) {
+      const allLines = [];
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const rows = [];
+        for (const item of content.items) {
+          if (!item.str || !item.str.replace(/\s+/g, '')) continue;
+          const x = item.transform[4];
+          const y = item.transform[5];
+          let row = rows.find(r => Math.abs(r.y - y) <= 2.8);
+          if (!row) {
+            row = { y, items: [] };
+            rows.push(row);
+          }
+          row.items.push({ x, w: item.width || 0, str: item.str });
+        }
+        rows.sort((a, b) => b.y - a.y);
+        for (const row of rows) {
+          row.items.sort((a, b) => a.x - b.x);
+          let lineRaw = '';
+          for (let i = 0; i < row.items.length; i++) {
+            const cur = row.items[i];
+            if (i > 0) {
+              const prev = row.items[i - 1];
+              const gap = cur.x - (prev.x + prev.w);
+              lineRaw += gap > 1.5 ? ' ' : '';
+            }
+            lineRaw += cur.str;
+          }
+          const fixed = fixBtgText(lineRaw);
+          if (fixed) {
+            allLines.push({ page: p, text: fixed, norm: normalizeText(fixed), raw: lineRaw });
+          }
+        }
+      }
+      return allLines;
+    }
+
+    async function parseBtgInvestmentPdf(arrayBuffer, fileName) {
+      if (!window.pdfjsLib) {
+        throw new Error('Biblioteca PDF.js não carregada. Verifique sua conexão.');
+      }
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const lines = await extractPdfLines(pdf);
+
+      // 1. Detect reference month from "Período de DD/MM/AA a DD/MM/AA"
+      let refMonth = null;
+      const firstPagesText = lines.filter(l => l.page <= 3).map(l => l.text).join(' ');
+      const periodMatch = firstPagesText.match(/Per[íi]odo\s+de\s+\d{2}\/\d{2}\/\d{2,4}\s+[aà]\s+(\d{2})\/(\d{2})\/(\d{2,4})/i);
+      if (periodMatch) {
+        const mm = periodMatch[2];
+        const yy = periodMatch[3].length === 2 ? '20' + periodMatch[3] : periodMatch[3];
+        refMonth = `${yy}-${mm}`;
+      }
+      if (!refMonth) {
+        const fn1 = fileName.match(/(20\d{2})[-_](\d{2})/);
+        const fn2 = fileName.match(/(\d{2})[-_](20\d{2})/);
+        if (fn1) refMonth = `${fn1[1]}-${fn1[2]}`;
+        else if (fn2) refMonth = `${fn2[2]}-${fn2[1]}`;
+        else refMonth = extractPtMonthYear(firstPagesText) || new Date().toISOString().slice(0, 7);
+      }
+
+      // 2. Walk sections
+      let section = 'intro';
+      let rfSubtype = 'Renda Fixa';
+      const summary = {
+        grossTotal: null,
+        netTotal: null,
+        prevGrossTotal: null,
+        prevNetTotal: null,
+        byMarket: {}
+      };
+      const fundos = [];
+      const fundReturns = []; // { name, cnpj, monthReturnPct }
+      const rendaFixa = [];
+      const rendaVariavel = [];
+      let contaCorrenteVal = null;
+      const detectedFlows = [];
+
+      let pendingFund = null;
+      let prevTextLine = '';
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const txt = line.text;
+        const norm = line.norm;
+
+        // --- Section Header Detection (flexible for BTG PDF encoding) ---
+        if (/SUMARIO/.test(norm) && txt.length < 40) {
+          section = 'summary';
+          pendingFund = null;
+          continue;
+        }
+        if (/FUNDO(?:S)?\s+DE\s+INVESTIMENTO\s*[-–]\s*POSICAO/.test(norm)) {
+          section = 'fundos_pos';
+          pendingFund = null;
+          continue;
+        }
+        if (/FUNDO(?:S)?\s+DE\s+INVESTIMENTO\s*[-–]\s*RENTABILIDADE/.test(norm)) {
+          section = 'fundos_rent';
+          pendingFund = null;
+          continue;
+        }
+        if (/FUNDO(?:S)?\s+DE\s+INVESTIMENTO\s*[-–]\s*MOVIMENTACAO/.test(norm)) {
+          section = 'ignore';
+          pendingFund = null;
+          continue;
+        }
+        if (/RENDA\s+FIXA\s*[-–]\s*POSICAO/.test(norm)) {
+          section = 'rf_pos';
+          if (/CDB/.test(norm)) rfSubtype = 'CDB';
+          else if (/DEBENTURE/.test(norm)) rfSubtype = 'Debênture';
+          else if (/TESOURO/.test(norm)) rfSubtype = 'Tesouro Direto';
+          else if (/LCI|LCA/.test(norm)) rfSubtype = 'LCI/LCA';
+          else if (/CRI|CRA/.test(norm)) rfSubtype = 'CRI/CRA';
+          else rfSubtype = 'Renda Fixa';
+          pendingFund = null;
+          continue;
+        }
+        if (/RENDA\s+FIXA\s*[-–]\s*(MOVIMENTACAO|PROVENTOS|RENTABILIDADE|EVENTOS)/.test(norm)) {
+          section = 'ignore';
+          continue;
+        }
+        if (/RENDA\s+VARIAVEL\s*[-–]\s*POSICAO/.test(norm)) {
+          section = 'rv_pos';
+          pendingFund = null;
+          continue;
+        }
+        if (/RENDA\s+VARIAVEL\s*[-–]\s*(MOVIMENTACAO|PROVENTOS|ALUGUEL|EVENTOS)/.test(norm)) {
+          section = 'ignore';
+          continue;
+        }
+        if (/CONTA\s+CORRENTE\s*[-–]\s*POSICAO/.test(norm)) {
+          section = 'cc_pos';
+          pendingFund = null;
+          continue;
+        }
+        if (/CONTA\s+CORRENTE\s*[-–]\s*MOVIMENTACAO/.test(norm)) {
+          section = 'cc_mov';
+          pendingFund = null;
+          continue;
+        }
+        if (/^(NOTAS\s+EXPLICATIVAS|INFORMACOES\s+IMPORTANTES|RENTABILIDADE\s+CONSOLIDADA|EXTRATO\s+CONSOLIDADO\s+DE\s+RENTABILIDADE|COMPOSICAO\s+DA\s+CARTEIRA|DERIVATIVOS|PREVIDENCIA\s*[-–])/.test(norm)) {
+          section = 'ignore';
+          pendingFund = null;
+          continue;
+        }
+
+        // Skip repeating PDF page headers / footers
+        if (/^(PAGINA\s+\d+|EXTRATO\s+DA\s+CONTA\s+INVESTIMENTO|BTG\s+PACTUAL|PERIODO\s+DE\s+\d|CONTA:|ASSESSOR|CNPJ:\s*30\.306\.294)/.test(norm)) {
+          continue;
+        }
+
+        // --- SECTION: SUMÁRIO (usually page 3) ---
+        if (section === 'summary' || (line.page === 3 && /(FUNDOS DE INVESTIMENTO|RENDA FIXA|RENDA VARIAVEL|CONTA CORRENTE|^TOTAL\b)/.test(norm))) {
+          const marketMatch = norm.match(/^(FUNDOS DE INVESTIMENTO|RENDA FIXA|RENDA VARIAVEL|CONTA CORRENTE|TOTAL)\b/);
+          if (marketMatch) {
+            const nums = extractBtgNumTokens(txt).filter(t => !t.isPct && !t.isDash).map(t => t.value);
+            if (nums.length >= 2) {
+              const key = marketMatch[1];
+              let prevGross = null, prevNet = null, gross = null, net = null;
+              if (nums.length >= 4) {
+                // BTG Sumário standard order: Saldo Bruto Ant, Saldo Liq Ant, Saldo Bruto Atual, Saldo Liq Atual
+                // Or Saldo Bruto Ant, Saldo Bruto Atual, Saldo Liq Ant, Saldo Liq Atual — verify via Gross >= Net
+                const [a, b, c, d] = nums.slice(-4);
+                if (a >= b * 0.99 && c >= d * 0.99 && Math.abs(a - b) <= Math.max(a, 1) * 0.35 && Math.abs(c - d) <= Math.max(c, 1) * 0.35) {
+                  prevGross = a; prevNet = b; gross = c; net = d;
+                } else {
+                  prevGross = a; gross = b; prevNet = c; net = d;
+                }
+              } else {
+                gross = nums[0];
+                net = nums[1];
+              }
+              summary.byMarket[key] = { prevGross, prevNet, gross, net };
+              if (key === 'TOTAL') {
+                summary.prevGrossTotal = prevGross;
+                summary.prevNetTotal = prevNet;
+                summary.grossTotal = gross;
+                summary.netTotal = net;
+              }
+            }
+          }
+          continue;
+        }
+
+        // --- SECTION: FUNDOS DE INVESTIMENTO - POSIÇÃO ---
+        if (section === 'fundos_pos') {
+          if (/^(TOTAL|SUBTOTAL|PORTFOLIO DE FUNDOS|DATA\s+REF|SALDO\s+LIQUIDO|COTACAO)/.test(norm)) {
+            pendingFund = null;
+            prevTextLine = '';
+            continue;
+          }
+
+          const cnpjMatch = txt.match(/CNPJ\s*:?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/i) || txt.match(/(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/);
+          if (cnpjMatch) {
+            const cnpj = cnpjMatch[1];
+            let fundName = txt.slice(0, cnpjMatch.index).replace(/[-–:|]+$/, '').trim();
+            if (fundName.length < 4 && prevTextLine && !/\d{2}\/\d{2}\/\d{2,4}/.test(prevTextLine)) {
+              fundName = `${prevTextLine} ${fundName}`.trim();
+            }
+            if (!fundName) fundName = `Fundo ${cnpj}`;
+            pendingFund = { name: fundName, cnpj };
+
+            // Check if numbers also appeared on the same line after CNPJ
+            const afterCnpj = txt.slice(cnpjMatch.index + cnpjMatch[0].length);
+            const sameLineDate = afterCnpj.match(/\b(\d{2}\/\d{2}\/\d{2,4})\b/);
+            if (sameLineDate) {
+              const tail = afterCnpj.slice(sameLineDate.index + sameLineDate[0].length);
+              const parsed = parseBtgFundNumbers(tail, pendingFund);
+              if (parsed) {
+                fundos.push(parsed);
+                pendingFund = null;
+              }
+            }
+            prevTextLine = '';
+            continue;
+          }
+
+          if (pendingFund) {
+            const dateMatch = txt.match(/\b(\d{2}\/\d{2}\/\d{2,4})\b/);
+            if (dateMatch) {
+              const tail = txt.slice(dateMatch.index + dateMatch[0].length);
+              const parsed = parseBtgFundNumbers(tail, pendingFund);
+              if (parsed) {
+                fundos.push(parsed);
+                pendingFund = null;
+              }
+              prevTextLine = '';
+              continue;
+            }
+          }
+          prevTextLine = txt;
+          continue;
+        }
+
+        // --- SECTION: FUNDOS DE INVESTIMENTO - RENTABILIDADE ---
+        if (section === 'fundos_rent') {
+          if (/^(TOTAL|SUBTOTAL|FUNDO\s+MES|PORTFOLIO|RENTABILIDADE|CNPJ\s+MES)/.test(norm)) continue;
+          const cnpjMatch = txt.match(/(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/);
+          const pctMatches = [...txt.matchAll(/(-?\d{1,3},\d{2})\s*%?/g)].map(m => parseBtgNumber(m[1]));
+          if (pctMatches.length >= 1) {
+            const namePart = txt.replace(/CNPJ\s*:?\s*\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/i, '')
+              .replace(/-?\d{1,3},\d{2}\s*%?/g, '')
+              .replace(/\b\d{2}\/\d{2}\/\d{2,4}\b/g, '')
+              .replace(/\s+/g, ' ').trim();
+            if (namePart.length >= 3 || cnpjMatch) {
+              fundReturns.push({
+                cnpj: cnpjMatch ? cnpjMatch[1] : null,
+                name: namePart,
+                monthReturnPct: pctMatches[0]
+              });
+            }
+          }
+          continue;
+        }
+
+        // --- SECTION: RENDA FIXA - POSIÇÃO ---
+        if (section === 'rf_pos') {
+          // Track sub-headers inside Renda Fixa
+          if (/^(CDB|DEBENTURE|TESOURO\s+DIRETO|LCI|LCA|CRI|CRA)\b/.test(norm) && !/\d{2}\/\d{2}\/\d{2,4}/.test(txt)) {
+            rfSubtype = txt;
+            prevTextLine = '';
+            continue;
+          }
+          if (/^(TOTAL|SUBTOTAL|EMISSOR|ATIVO|CODIGO|VENCIMENTO|INDEXADOR|TAXA)/.test(norm)) {
+            prevTextLine = '';
+            continue;
+          }
+
+          const dates = [...txt.matchAll(/\b(\d{2}\/\d{2}\/\d{2,4})\b/g)];
+          const decNums = [...txt.matchAll(/(?<![A-Za-z0-9/.-])-?\d{1,3}(?:\.\d{3})*,\d+/g)];
+          if (dates.length >= 1 && decNums.length >= 2) {
+            // Last date on row is maturity (Vencimento) when there are 2 dates (Emissão + Vencimento), or the single date
+            const matMatch = dates[dates.length - 1];
+            const maturity = normalizeShortDate(matMatch[1]);
+            const beforeDate = txt.slice(0, dates[0].index).trim();
+            let afterDate = txt.slice(matMatch.index + matMatch[0].length).trim();
+
+            // Extract rate (Taxa) if present right after maturity date
+            let rate = '';
+            const rateRx = /^((?:IPCA|CDI|IGP-?M|SELIC|PRE|PRÉ)\s*[+\-]?\s*[\d.,]+%?(?:\s*(?:DO\s+)?CDI|\s*a\.?a\.?)?|[\d.,]+%\s*(?:DO\s+)?(?:CDI|a\.?a\.?)|[\d.,]+%)/i;
+            const rateMatch = afterDate.match(rateRx);
+            if (rateMatch) {
+              rate = rateMatch[1].trim();
+              afterDate = afterDate.slice(rateMatch[0].length).trim();
+            }
+
+            // Combine prefix with previous line if issuer/code wrapped
+            const prefix = (beforeDate.length < 6 && prevTextLine && !/\d{2}\/\d{2}\/\d{2,4}/.test(prevTextLine))
+              ? `${prevTextLine} ${beforeDate}`.trim()
+              : beforeDate;
+
+            // Detect asset code
+            const codeMatch = prefix.match(/\b((?:CDB|DEB|LCI|LCA|CRI|CRA)-[A-Z0-9]+|NTNB-P|NTN-B|NTNB|NTN-F|LTN|LFT|[A-Z]{3,5}\d{2,}[A-Z0-9]*)\b/i);
+            const rawCode = codeMatch ? codeMatch[1].toUpperCase() : (prefix.split(/\s+/).slice(-1)[0] || rfSubtype).toUpperCase();
+            const cleanCode = rawCode.replace(/^(CDB|DEB|LCI|LCA|CRI|CRA)-/, '');
+
+            // Extract numeric columns after maturity/rate
+            const toks = extractBtgNumTokens(afterDate).filter(t => !t.isPct);
+            if (toks.length >= 2) {
+              let quantity = 1, price = 0, grossValue = 0, ir = 0, iof = 0, netValue = 0;
+              if (toks.length >= 6) {
+                const last6 = toks.slice(-6).map(t => t.value);
+                [quantity, price, grossValue, ir, iof, netValue] = last6;
+              } else if (toks.length === 5) {
+                const [q, p, g, tax, n] = toks.map(t => t.value);
+                quantity = q; price = p; grossValue = g; ir = tax; iof = 0; netValue = n;
+              } else if (toks.length === 4) {
+                const [q, p, g, n] = toks.map(t => t.value);
+                quantity = q; price = p; grossValue = g; ir = Math.max(0, g - n); iof = 0; netValue = n;
+              } else {
+                grossValue = toks[toks.length - 2].value;
+                netValue = toks[toks.length - 1].value;
+                ir = Math.max(0, grossValue - netValue);
+                price = grossValue;
+              }
+
+              // Sanity check: if netValue is 0 while grossValue > 0 and ir/iof are 0, fix
+              if (netValue === 0 && grossValue > 0 && ir === 0 && iof === 0) netValue = grossValue;
+
+              const displayName = prefix
+                ? `${prefix}${maturity ? ' — Venc. ' + maturity : ''}`
+                : `${rfSubtype} ${rawCode} (${maturity})`;
+
+              const assetId = `BTG::RF::${cleanCode}::${maturity}`;
+              if (!rendaFixa.some(a => a.id === assetId) && (grossValue > 0 || netValue > 0)) {
+                rendaFixa.push({
+                  id: assetId,
+                  broker: 'BTG',
+                  assetClass: 'Renda Fixa',
+                  name: displayName,
+                  code: `${rawCode} ${maturity}`.trim(),
+                  maturity,
+                  rate,
+                  quantity,
+                  price,
+                  grossValue,
+                  ir,
+                  iof,
+                  netValue,
+                  prevNetValue: null,
+                  nominalVariation: null,
+                  monthReturnPct: null,
+                  manualFlow: 0
+                });
+              }
+            }
+            prevTextLine = '';
+            continue;
+          }
+          if (!/^\d/.test(txt) && txt.length >= 3) prevTextLine = txt;
+          continue;
+        }
+
+        // --- SECTION: RENDA VARIÁVEL - POSIÇÃO ---
+        if (section === 'rv_pos') {
+          if (/^(TOTAL|SUBTOTAL|CODIGO|ATIVO|QTDE|PRECO|ETF|ACOES|FIIS|BDRS)$/.test(norm)) continue;
+          const tickerMatch = txt.match(/\b([A-Z]{4}\d{1,2}[A-Z]?)\b/);
+          if (tickerMatch) {
+            const ticker = tickerMatch[1].toUpperCase();
+            const afterTicker = txt.slice(tickerMatch.index + tickerMatch[0].length);
+            const toks = extractBtgNumTokens(afterTicker).filter(t => !t.isPct && !t.isDash);
+            if (toks.length >= 2) {
+              const vals = toks.map(t => t.value);
+              const grossValue = vals[vals.length - 1];
+              let quantity = vals[0];
+              let price = vals.length >= 3 ? vals[1] : (quantity > 0 ? grossValue / quantity : grossValue);
+              let avgPrice = vals.length >= 4 ? vals[2] : price;
+
+              // Cross-check which price * quantity ~= grossValue (handles Close vs Avg column order)
+              if (vals.length >= 4 && quantity > 0) {
+                const err1 = Math.abs(quantity * vals[1] - grossValue);
+                const err2 = Math.abs(quantity * vals[2] - grossValue);
+                if (err2 < err1) {
+                  price = vals[2];
+                  avgPrice = vals[1];
+                }
+              }
+
+              // Extract descriptive name between ticker and first number
+              const firstNumIdx = afterTicker.search(/-?\d/);
+              const descPart = firstNumIdx > 0 ? afterTicker.slice(0, firstNumIdx).trim() : '';
+              const assetName = descPart && descPart.length >= 2 ? `${ticker} — ${descPart}` : ticker;
+              const assetId = `BTG::RV::${ticker}`;
+
+              if (!rendaVariavel.some(a => a.id === assetId) && grossValue > 0) {
+                rendaVariavel.push({
+                  id: assetId,
+                  broker: 'BTG',
+                  assetClass: 'Renda Variável',
+                  name: assetName,
+                  code: ticker,
+                  quantity,
+                  price,
+                  avgPrice,
+                  grossValue,
+                  ir: 0,
+                  iof: 0,
+                  netValue: grossValue,
+                  prevNetValue: null,
+                  nominalVariation: null,
+                  monthReturnPct: null,
+                  manualFlow: 0
+                });
+              }
+            }
+          }
+          continue;
+        }
+
+        // --- SECTION: CONTA CORRENTE - POSIÇÃO ---
+        if (section === 'cc_pos') {
+          if (/VALOR\s+FINANCEIRO|SALDO|DISPONIVEL|^TOTAL\b/.test(norm) || (contaCorrenteVal === null && /\d+,\d{2}/.test(txt))) {
+            const toks = extractBtgNumTokens(txt).filter(t => !t.isPct && !t.isDash);
+            if (toks.length >= 1) {
+              contaCorrenteVal = toks[toks.length - 1].value;
+            }
+          }
+          continue;
+        }
+
+        // --- SECTION: CONTA CORRENTE - MOVIMENTAÇÃO (Fluxo Externo) ---
+        if (section === 'cc_mov') {
+          const dateMatch = txt.match(/\b(\d{2}\/\d{2}\/\d{2,4})\b/);
+          if (!dateMatch) continue;
+          const isExternal = /\b(CIP|TED|PIX|DOC)\b|DEBITO\s+EM\s+C\/C|CREDITO\s+EM\s+C\/C|DEPOSITO|RETIRADA|TRANSFERENCIA/.test(norm);
+          const isInternalTrade = /COMPRA|VENDA|APLICACAO|RESGATE|DIVIDEND|JCP|JUROS|RENDIMENTO|CUPOM|AMORTIZ|LIQUIDACAO|CORRETAGEM|EMOLUMENT|TAXA|IOF|IRRF|SALDO\s+ANTERIOR|SALDO\s+FINAL/.test(norm);
+          if (isExternal && !isInternalTrade) {
+            const afterDate = txt.slice(dateMatch.index + dateMatch[0].length);
+            const toks = extractBtgNumTokens(afterDate).filter(t => !t.isPct && !t.isDash);
+            if (toks.length >= 1) {
+              // On BTG CC Movimentação: columns are usually Data | Histórico | Valor | Saldo
+              // If 2 numbers on line (Valor + Saldo), the first is the movement amount
+              let amount = toks.length >= 2 ? toks[0].value : toks[toks.length - 1].value;
+              const isDebitWord = /DEBITO|SAIDA|RETIRADA|ENVIO|PAGAMENTO/.test(norm);
+              const isCreditWord = /CREDITO|ENTRADA|DEPOSITO|RECEBIMENTO/.test(norm);
+              if (isDebitWord && amount > 0) amount = -amount;
+              if (isCreditWord && amount < 0) amount = Math.abs(amount);
+
+              const descClean = afterDate.replace(/-?\d{1,3}(?:\.\d{3})*,\d+/g, '').replace(/\s+/g, ' ').trim();
+              detectedFlows.push({
+                date: dateMatch[1],
+                description: descClean || txt,
+                amount
+              });
+            }
+          }
+          continue;
+        }
+      }
+
+      // 3. Merge Fundos Rentabilidade (monthReturnPct) into parsed fundos
+      for (const fr of fundReturns) {
+        let target = null;
+        if (fr.cnpj) {
+          target = fundos.find(f => f.code === fr.cnpj);
+        }
+        if (!target && fr.name) {
+          const normFr = normalizeText(fr.name);
+          target = fundos.find(f => {
+            const normF = normalizeText(f.name);
+            return normF.includes(normFr) || normFr.includes(normF);
+          });
+          if (!target) {
+            const words = normFr.split(/\s+/).filter(w => w.length >= 4);
+            let bestScore = 0;
+            for (const f of fundos) {
+              const normF = normalizeText(f.name);
+              const score = words.filter(w => normF.includes(w)).length;
+              if (score > bestScore && score >= Math.min(2, words.length)) {
+                bestScore = score;
+                target = f;
+              }
+            }
+          }
+        }
+        if (target && target.monthReturnPct === null) {
+          target.monthReturnPct = fr.monthReturnPct;
+        }
+      }
+
+      // 4. Assemble all assets
+      const assets = [...fundos, ...rendaFixa, ...rendaVariavel];
+
+      // Add Conta Corrente asset (use Sumário fallback if cc_pos wasn't matched)
+      if (contaCorrenteVal === null && summary.byMarket['CONTA CORRENTE']) {
+        contaCorrenteVal = summary.byMarket['CONTA CORRENTE'].net ?? summary.byMarket['CONTA CORRENTE'].gross ?? null;
+      }
+      if (contaCorrenteVal !== null && Math.abs(contaCorrenteVal) > 0) {
+        assets.push({
+          id: 'BTG::CC::SALDO',
+          broker: 'BTG',
+          assetClass: 'Conta Corrente',
+          name: 'Conta Corrente BTG Pactual',
+          code: 'CC-BTG',
+          quantity: 1,
+          price: contaCorrenteVal,
+          grossValue: contaCorrenteVal,
+          ir: 0,
+          iof: 0,
+          netValue: contaCorrenteVal,
+          prevNetValue: summary.byMarket['CONTA CORRENTE'] ? summary.byMarket['CONTA CORRENTE'].prevNet : null,
+          nominalVariation: null,
+          monthReturnPct: null,
+          manualFlow: 0
+        });
+      }
+
+      const calcGrossTotal = assets.reduce((s, a) => s + (a.grossValue || 0), 0);
+      const calcNetTotal = assets.reduce((s, a) => s + (a.netValue || 0), 0);
+      const netFlow = detectedFlows.reduce((s, f) => s + f.amount, 0);
+
+      // Fill summary totals from calculated if PDF summary wasn't found
+      if (summary.grossTotal === null) summary.grossTotal = calcGrossTotal;
+      if (summary.netTotal === null) summary.netTotal = calcNetTotal;
+
+      return {
+        fileName,
+        broker: 'BTG',
+        month: refMonth,
+        summary,
+        calcGrossTotal,
+        calcNetTotal,
+        netFlow: Number(netFlow.toFixed(2)),
+        detectedFlows,
+        assets
+      };
+    }
+
+    function parseBtgFundNumbers(tailStr, fundInfo) {
+      const toks = extractBtgNumTokens(tailStr).filter(t => !t.isPct);
+      if (toks.length < 4) return null;
+
+      let prevNetValue = null, quantity = 0, price = 0, grossValue = 0, ir = 0, iof = 0, netValue = 0, nominalVariation = null;
+      if (toks.length >= 8) {
+        const vals = toks.slice(0, 8).map(t => t.value);
+        [prevNetValue, quantity, price, grossValue, ir, iof, netValue, nominalVariation] = vals;
+      } else if (toks.length === 7) {
+        const vals = toks.map(t => t.value);
+        [prevNetValue, quantity, price, grossValue, ir, iof, netValue] = vals;
+      } else if (toks.length === 6) {
+        const vals = toks.map(t => t.value);
+        [quantity, price, grossValue, ir, iof, netValue] = vals;
+      } else {
+        grossValue = toks[toks.length - 2].value;
+        netValue = toks[toks.length - 1].value;
+        quantity = toks[0].value;
+        price = toks[1].value;
+      }
+
+      if (grossValue === 0 && netValue === 0) return null;
+      return {
+        id: `BTG::FUNDOS::${fundInfo.cnpj}`,
+        broker: 'BTG',
+        assetClass: 'Fundos de Investimento',
+        name: fundInfo.name,
+        code: fundInfo.cnpj,
+        quantity,
+        price,
+        grossValue,
+        ir,
+        iof,
+        netValue,
+        prevNetValue,
+        nominalVariation,
+        monthReturnPct: null,
+        manualFlow: 0
+      };
+    }
+
+    // --- PDF Upload & Preview Modal Flow ---
+    async function handleInvPdfUpload(fileList) {
+      const file = fileList && fileList[0];
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        showToast('Selecione um arquivo PDF do extrato mensal BTG Pactual.', 'warning');
+        return;
+      }
+
+      showToast(`Lendo "${file.name}"...`, 'info');
+      try {
+        const buffer = await file.arrayBuffer();
+        const parsed = await parseBtgInvestmentPdf(buffer, file.name);
+        pendingInvImport = parsed;
+        openInvPreviewModal();
+      } catch (err) {
+        console.error('Erro ao ler PDF BTG:', err);
+        showToast(`Erro ao processar PDF: ${err.message || 'verifique o arquivo.'}`, 'error');
+      } finally {
+        const inp = document.getElementById('inv-pdf-input');
+        if (inp) inp.value = '';
+      }
+    }
+
+    function openInvPreviewModal() {
+      if (!pendingInvImport) return;
+      document.getElementById('inv-prev-filename').textContent = pendingInvImport.fileName;
+      document.getElementById('inv-prev-month').value = pendingInvImport.month;
+      document.getElementById('inv-prev-broker').value = pendingInvImport.broker;
+      document.getElementById('inv-prev-netflow').value = pendingInvImport.netFlow;
+
+      renderInvPreviewModalContent();
+      document.getElementById('inv-preview-modal').classList.remove('hidden');
+      document.getElementById('inv-preview-modal').classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeInvPreviewModal() {
+      pendingInvImport = null;
+      document.getElementById('inv-preview-modal').classList.add('hidden');
+      document.getElementById('inv-preview-modal').classList.remove('flex');
+    }
+
+    function removePendingInvAsset(idx) {
+      if (!pendingInvImport) return;
+      pendingInvImport.assets.splice(idx, 1);
+      renderInvPreviewModalContent();
+    }
+
+    function renderInvPreviewModalContent() {
+      if (!pendingInvImport) return;
+      const month = document.getElementById('inv-prev-month').value || pendingInvImport.month;
+      const broker = document.getElementById('inv-prev-broker').value || pendingInvImport.broker;
+      const exists = Boolean(invState.snapshots[month] && invState.snapshots[month].brokers && invState.snapshots[month].brokers[broker]);
+      document.getElementById('inv-prev-overwrite-warn').classList.toggle('hidden', !exists);
+
+      const calcGross = pendingInvImport.assets.reduce((s, a) => s + (a.grossValue || 0), 0);
+      const calcNet = pendingInvImport.assets.reduce((s, a) => s + (a.netValue || 0), 0);
+      const pdfGross = pendingInvImport.summary.grossTotal ?? calcGross;
+      const pdfNet = pendingInvImport.summary.netTotal ?? calcNet;
+      const diffNet = calcNet - pdfNet;
+      const isClose = Math.abs(diffNet) < 1.0;
+
+      document.getElementById('inv-prev-validation').innerHTML = `
+        <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
+          <span class="text-[11px] uppercase text-slate-400 font-medium">Total Calculado (Ativos)</span>
+          <p class="text-lg font-bold text-emerald-400 mt-1">${formatBRL(calcNet)}</p>
+          <p class="text-[11px] text-slate-400">Bruto: ${formatBRL(calcGross)}</p>
+        </div>
+        <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
+          <span class="text-[11px] uppercase text-slate-400 font-medium">Total do Sumário do PDF</span>
+          <p class="text-lg font-bold text-white mt-1">${formatBRL(pdfNet)}</p>
+          <p class="text-[11px] text-slate-400">Bruto: ${formatBRL(pdfGross)}</p>
+        </div>
+        <div class="bg-[#040d09] border ${isClose ? 'border-emerald-500/40' : 'border-amber-500/40'} rounded-xl p-3.5">
+          <span class="text-[11px] uppercase text-slate-400 font-medium">Validação Cruzada</span>
+          <p class="text-lg font-bold mt-1 ${isClose ? 'text-emerald-400' : 'text-amber-300'}">${isClose ? 'Conferido' : formatBRL(diffNet)}</p>
+          <p class="text-[11px] text-slate-400">${isClose ? 'Soma dos ativos bate com o Sumário' : 'Diferença entre ativos lidos e Sumário'}</p>
+        </div>
+      `;
+
+      // Flows box
+      const flowsBox = document.getElementById('inv-prev-flows-box');
+      if (pendingInvImport.detectedFlows && pendingInvImport.detectedFlows.length) {
+        flowsBox.classList.remove('hidden');
+        const fSum = pendingInvImport.detectedFlows.reduce((s, f) => s + f.amount, 0);
+        const fSumEl = document.getElementById('inv-prev-flows-sum');
+        fSumEl.textContent = (fSum > 0 ? '+' : '') + formatBRL(fSum);
+        fSumEl.className = `text-xs font-semibold ${fSum >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+        document.getElementById('inv-prev-flows-list').innerHTML = pendingInvImport.detectedFlows.map(f => `
+          <div class="flex items-center justify-between gap-2">
+            <span class="truncate">${f.date} — ${f.description}</span>
+            <span class="font-medium shrink-0 ${f.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${f.amount > 0 ? '+' : ''}${formatBRL(f.amount)}</span>
+          </div>
+        `).join('');
+      } else {
+        flowsBox.classList.add('hidden');
+      }
+
+      document.getElementById('inv-prev-count').textContent = pendingInvImport.assets.length;
+      const tbody = document.getElementById('inv-prev-tbody');
+      if (!pendingInvImport.assets.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500">Nenhum ativo extraído deste PDF. Verifique se é um Extrato Mensal BTG Pactual.</td></tr>`;
+      } else {
+        tbody.innerHTML = pendingInvImport.assets.map((a, idx) => `
+          <tr class="hover:bg-slate-800/30">
+            <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">${a.assetClass}</span></td>
+            <td class="py-2 px-3">
+              <div class="text-slate-100 font-medium">${a.name}</div>
+              <div class="text-[10px] text-slate-400">${a.code}${a.rate ? ' • ' + a.rate : ''}</div>
+            </td>
+            <td class="py-2 px-2 text-right text-slate-300 whitespace-nowrap">${formatQty(a.quantity)}</td>
+            <td class="py-2 px-2 text-right text-slate-300 whitespace-nowrap">${formatPrice(a.price)}</td>
+            <td class="py-2 px-2 text-right text-slate-200 whitespace-nowrap">${formatBRL(a.grossValue)}</td>
+            <td class="py-2 px-2 text-right text-slate-400 whitespace-nowrap">${formatBRL((a.ir || 0) + (a.iof || 0))}</td>
+            <td class="py-2 px-2 text-right font-semibold text-emerald-400 whitespace-nowrap">${formatBRL(a.netValue)}</td>
+            <td class="py-2 px-2 text-right whitespace-nowrap ${a.monthReturnPct != null ? (a.monthReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500'}">${formatPctSigned(a.monthReturnPct)}</td>
+            <td class="py-2 px-2 text-right">
+              <button onclick="removePendingInvAsset(${idx})" title="Remover item" class="p-1 text-slate-500 hover:text-rose-400">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function confirmInvImport() {
+      if (!pendingInvImport) return;
+      const month = document.getElementById('inv-prev-month').value;
+      const broker = document.getElementById('inv-prev-broker').value || 'BTG';
+      const netFlow = parseFloat(document.getElementById('inv-prev-netflow').value) || 0;
+
+      if (!month) {
+        showToast('Selecione o mês de referência.', 'warning');
+        return;
+      }
+      if (!pendingInvImport.assets.length) {
+        showToast('Não há ativos para importar.', 'warning');
+        return;
+      }
+
+      const calcGross = pendingInvImport.assets.reduce((s, a) => s + (a.grossValue || 0), 0);
+      const calcNet = pendingInvImport.assets.reduce((s, a) => s + (a.netValue || 0), 0);
+      const taggedAssets = pendingInvImport.assets.map(a => ({
+        ...a,
+        broker,
+        id: a.id.startsWith(`${broker}::`) ? a.id : `${broker}::${a.id.split('::').slice(1).join('::')}`
+      }));
+
+      if (!invState.snapshots[month]) {
+        invState.snapshots[month] = { month, brokers: {} };
+      }
+      invState.snapshots[month].brokers[broker] = {
+        importedAt: new Date().toISOString(),
+        fileName: pendingInvImport.fileName,
+        summary: {
+          grossTotal: pendingInvImport.summary.grossTotal ?? calcGross,
+          netTotal: pendingInvImport.summary.netTotal ?? calcNet,
+          prevGrossTotal: pendingInvImport.summary.prevGrossTotal ?? null,
+          prevNetTotal: pendingInvImport.summary.prevNetTotal ?? null
+        },
+        netFlow,
+        assets: taggedAssets
+      };
+
+      saveInvState();
+      closeInvPreviewModal();
+      populateInvMonths(month);
+      renderInvestmentsDashboard();
+      showToast(`Extrato ${broker} (${formatMonthLabel(month)}) importado com ${taggedAssets.length} ativo(s)!`, 'success');
+    }
+
+    // --- Portfolio Analytics & Modified Dietz Calculations ---
+    function getSortedInvMonths(brokerFilter = 'ALL') {
+      return Object.keys(invState.snapshots || {})
+        .filter(m => {
+          const snap = invState.snapshots[m];
+          if (!snap || !snap.brokers) return false;
+          if (brokerFilter === 'ALL') return Object.keys(snap.brokers).length > 0;
+          return Boolean(snap.brokers[brokerFilter]);
+        })
+        .sort();
+    }
+
+    function getBrokerDataForMonth(month, brokerFilter = 'ALL') {
+      const snap = invState.snapshots[month];
+      if (!snap || !snap.brokers) return { assets: [], grossTotal: 0, netTotal: 0, prevNetTotal: null, netFlow: 0, brokerKeys: [] };
+      const brokerKeys = brokerFilter === 'ALL'
+        ? Object.keys(snap.brokers)
+        : (snap.brokers[brokerFilter] ? [brokerFilter] : []);
+
+      const assets = [];
+      let grossTotal = 0;
+      let netTotal = 0;
+      let prevNetTotal = 0;
+      let hasPrevSummary = brokerKeys.length > 0;
+      let netFlow = 0;
+
+      for (const bk of brokerKeys) {
+        const bd = snap.brokers[bk];
+        if (!bd) continue;
+        const bAssets = Array.isArray(bd.assets) ? bd.assets : [];
+        assets.push(...bAssets);
+        const sumGross = bAssets.reduce((s, a) => s + (a.grossValue || 0), 0);
+        const sumNet = bAssets.reduce((s, a) => s + (a.netValue || 0), 0);
+        grossTotal += sumGross;
+        netTotal += sumNet;
+        netFlow += Number(bd.netFlow) || 0;
+        if (bd.summary && bd.summary.prevNetTotal != null) {
+          prevNetTotal += Number(bd.summary.prevNetTotal) || 0;
+        } else {
+          hasPrevSummary = false;
+        }
+      }
+
+      return {
+        assets,
+        grossTotal,
+        netTotal,
+        prevNetTotal: hasPrevSummary ? prevNetTotal : null,
+        netFlow,
+        brokerKeys
+      };
+    }
+
+    function computePortfolioSeries(brokerFilter = 'ALL') {
+      const months = getSortedInvMonths(brokerFilter);
+      const series = [];
+      let cumFactor = 1;
+
+      for (let i = 0; i < months.length; i++) {
+        const m = months[i];
+        const cur = getBrokerDataForMonth(m, brokerFilter);
+        const prev = i > 0 ? series[i - 1] : null;
+        const vEnd = cur.netTotal;
+        const vStart = prev ? prev.netTotal : cur.prevNetTotal;
+        const flow = cur.netFlow;
+
+        let monthReturn = null;
+        let monthGainBrl = null;
+        let variationBrl = null;
+        let variationPct = null;
+
+        if (vStart !== null && vStart !== undefined && vStart > 0) {
+          variationBrl = vEnd - vStart;
+          variationPct = (variationBrl / vStart) * 100;
+          monthGainBrl = vEnd - vStart - flow;
+          const denom = vStart + 0.5 * flow;
+          monthReturn = denom > 0 ? (monthGainBrl / denom) : 0;
+          cumFactor *= (1 + monthReturn);
+        }
+
+        const byClass = {};
+        INV_CLASS_ORDER.forEach(c => { byClass[c] = 0; });
+        cur.assets.forEach(a => {
+          const cls = a.assetClass || 'Renda Fixa';
+          byClass[cls] = (byClass[cls] || 0) + (a.netValue || 0);
+        });
+
+        series.push({
+          month: m,
+          grossTotal: cur.grossTotal,
+          netTotal: vEnd,
+          prevNetTotal: vStart,
+          netFlow: flow,
+          variationBrl,
+          variationPct,
+          monthGainBrl,
+          monthReturnPct: monthReturn !== null ? monthReturn * 100 : null,
+          cumReturnPct: (cumFactor - 1) * 100,
+          byClass,
+          assets: cur.assets
+        });
+      }
+      return series;
+    }
+
+    function computeAssetAnalytics(asset, targetMonth, brokerFilter = 'ALL') {
+      const months = getSortedInvMonths(brokerFilter).filter(m => m <= targetMonth);
+      let prevNet = null;
+      let cumFactor = 1;
+      let hasAnyReturn = false;
+      let monthGainBrl = null;
+      let monthReturnPct = null;
+      let firstNet = null;
+      let totalFlow = 0;
+
+      for (let i = 0; i < months.length; i++) {
+        const m = months[i];
+        const curData = getBrokerDataForMonth(m, brokerFilter);
+        const a = curData.assets.find(x => x.id === asset.id);
+        if (!a) continue;
+
+        const aFlow = Number(a.manualFlow) || 0;
+        const basePrev = prevNet !== null ? prevNet : (a.prevNetValue != null ? Number(a.prevNetValue) : null);
+        if (firstNet === null) firstNet = basePrev !== null && basePrev > 0 ? basePrev : a.netValue;
+        totalFlow += aFlow;
+
+        let rPct = null;
+        let gBrl = null;
+        if (a.monthReturnPct != null && aFlow === 0) {
+          rPct = Number(a.monthReturnPct);
+        }
+        if (basePrev !== null && basePrev > 0) {
+          gBrl = a.netValue - basePrev - aFlow;
+          if (rPct === null) {
+            const denom = basePrev + 0.5 * aFlow;
+            rPct = denom > 0 ? (gBrl / denom) * 100 : 0;
+          }
+        } else if (a.nominalVariation != null && aFlow === 0) {
+          gBrl = Number(a.nominalVariation);
+        }
+
+        if (rPct !== null) {
+          cumFactor *= (1 + rPct / 100);
+          hasAnyReturn = true;
+        }
+
+        if (m === targetMonth) {
+          monthGainBrl = gBrl;
+          monthReturnPct = rPct;
+        }
+        prevNet = a.netValue;
+      }
+
+      const prevMonthList = months.slice(0, -1);
+      let directPrevNet = asset.prevNetValue != null ? Number(asset.prevNetValue) : null;
+      if (prevMonthList.length) {
+        const prevSnap = getBrokerDataForMonth(prevMonthList[prevMonthList.length - 1], brokerFilter);
+        const prevAsset = prevSnap.assets.find(x => x.id === asset.id);
+        if (prevAsset) directPrevNet = prevAsset.netValue;
+      }
+
+      return {
+        prevNet: directPrevNet,
+        monthGainBrl,
+        monthReturnPct,
+        cumReturnPct: hasAnyReturn ? (cumFactor - 1) * 100 : null,
+        cumGainBrl: firstNet !== null ? (asset.netValue - firstNet - totalFlow) : monthGainBrl
+      };
+    }
+
+    // --- Investments Dashboard Rendering ---
+    function populateInvMonths(preferredMonth = null) {
+      const sel = document.getElementById('inv-month-select');
+      const broker = document.getElementById('inv-broker-select').value || 'ALL';
+      const prev = preferredMonth || sel.value;
+      const months = getSortedInvMonths(broker).reverse();
+      if (!months.length) {
+        sel.innerHTML = `<option value="">Sem meses importados</option>`;
+        return;
+      }
+      sel.innerHTML = months.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
+      if (prev && months.includes(prev)) sel.value = prev;
+      else sel.value = months[0];
+    }
+
+    function setInvAllocMode(mode) {
+      invAllocMode = mode;
+      document.getElementById('inv-alloc-class').className = `px-2.5 py-1 rounded-lg font-medium transition ${mode === 'class' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`;
+      document.getElementById('inv-alloc-broker').className = `px-2.5 py-1 rounded-lg font-medium transition ${mode === 'broker' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`;
+      renderInvestmentsDashboard();
+    }
+
+    function renderInvestmentsDashboard() {
+      const broker = document.getElementById('inv-broker-select').value || 'ALL';
+      const allMonthsGlobal = getSortedInvMonths('ALL');
+      const hasAnyGlobal = allMonthsGlobal.length > 0;
+
+      document.getElementById('inv-empty').classList.toggle('hidden', hasAnyGlobal);
+      document.getElementById('inv-content').classList.toggle('hidden', !hasAnyGlobal);
+      if (!hasAnyGlobal) return;
+
+      const sel = document.getElementById('inv-month-select');
+      const series = computePortfolioSeries(broker);
+      if (!series.length) {
+        // Selected broker (e.g. Avenue/Clear) has no data yet
+        document.getElementById('inv-kpi-net').textContent = formatBRL(0);
+        document.getElementById('inv-kpi-gross').textContent = `Sem dados para ${broker}`;
+        document.getElementById('inv-kpi-var-brl').textContent = '—';
+        document.getElementById('inv-kpi-var-sub').textContent = 'Importe um extrato desta corretora';
+        document.getElementById('inv-kpi-ret-month').textContent = '—';
+        document.getElementById('inv-kpi-ret-month-sub').textContent = 'Modified Dietz';
+        document.getElementById('inv-kpi-ret-cum').textContent = '—';
+        document.getElementById('inv-kpi-ret-cum-sub').textContent = 'Encadeada por cota';
+        document.getElementById('inv-assets-tbody').innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-500">Nenhum snapshot importado para a corretora selecionada (${broker}).</td></tr>`;
+        renderInvSnapshotsList();
+        return;
+      }
+
+      if (!sel.value || !series.some(s => s.month === sel.value)) {
+        populateInvMonths();
+      }
+      const selectedMonth = sel.value || series[series.length - 1].month;
+      const point = series.find(s => s.month === selectedMonth) || series[series.length - 1];
+
+      // 4 KPI Cards
+      const taxesProvisioned = Math.max(0, point.grossTotal - point.netTotal);
+      document.getElementById('inv-kpi-net').textContent = formatBRL(point.netTotal);
+      document.getElementById('inv-kpi-gross').textContent = `Bruto: ${formatBRL(point.grossTotal)} • IR/IOF: ${formatBRL(taxesProvisioned)}`;
+
+      const varEl = document.getElementById('inv-kpi-var-brl');
+      if (point.variationBrl !== null) {
+        varEl.textContent = (point.variationBrl > 0 ? '+' : '') + formatBRL(point.variationBrl);
+        varEl.className = `text-2xl font-bold ${point.variationBrl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+        document.getElementById('inv-kpi-var-sub').textContent = `${formatPctSigned(point.variationPct)} • Fluxo: ${(point.netFlow > 0 ? '+' : '') + formatBRL(point.netFlow)}`;
+      } else {
+        varEl.textContent = '—';
+        varEl.className = 'text-2xl font-bold text-slate-300';
+        document.getElementById('inv-kpi-var-sub').textContent = `1º mês • Fluxo: ${(point.netFlow > 0 ? '+' : '') + formatBRL(point.netFlow)}`;
+      }
+
+      const retMEl = document.getElementById('inv-kpi-ret-month');
+      if (point.monthReturnPct !== null) {
+        retMEl.textContent = formatPctSigned(point.monthReturnPct);
+        retMEl.className = `text-2xl font-bold ${point.monthReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+        document.getElementById('inv-kpi-ret-month-sub').textContent = `Ganho líquido: ${(point.monthGainBrl > 0 ? '+' : '') + formatBRL(point.monthGainBrl)}`;
+      } else {
+        retMEl.textContent = '—';
+        retMEl.className = 'text-2xl font-bold text-slate-300';
+        document.getElementById('inv-kpi-ret-month-sub').textContent = 'Importe o próximo mês para comparar';
+      }
+
+      const retCEl = document.getElementById('inv-kpi-ret-cum');
+      retCEl.textContent = formatPctSigned(point.cumReturnPct);
+      retCEl.className = `text-2xl font-bold ${point.cumReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('inv-kpi-ret-cum-sub').textContent = `Desde ${formatMonthLabel(series[0].month)} (${series.length} ${series.length === 1 ? 'mês' : 'meses'})`;
+      document.getElementById('inv-months-badge').textContent = `${series.length} ${series.length === 1 ? 'mês' : 'meses'}`;
+
+      // Charts
+      renderInvEvolutionChart(series);
+      renderInvAllocationChart(point);
+      renderInvReturnChart(series);
+
+      // Table & Snapshots
+      renderInvAssetsTable();
+      renderInvSnapshotsList();
+      lucide.createIcons();
+    }
+
+    function renderInvEvolutionChart(series) {
+      if (invCharts.evolution) invCharts.evolution.destroy();
+      const ctx = document.getElementById('inv-chart-evolution');
+      const labels = series.map(s => formatMonthLabel(s.month));
+
+      const datasets = INV_CLASS_ORDER.map(cls => ({
+        type: 'bar',
+        label: cls,
+        data: series.map(s => Number((s.byClass[cls] || 0).toFixed(2))),
+        backgroundColor: INV_CLASS_COLORS[cls],
+        borderRadius: 4,
+        stack: 'patrimonio',
+        order: 2
+      }));
+
+      datasets.push({
+        type: 'line',
+        label: 'Total Líquido',
+        data: series.map(s => Number(s.netTotal.toFixed(2))),
+        borderColor: '#e8f5ef',
+        backgroundColor: '#e8f5ef',
+        borderWidth: 2,
+        tension: 0.3,
+        pointRadius: 4,
+        order: 1
+      });
+
+      invCharts.evolution = new Chart(ctx, {
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#8ea89a', font: { size: 11 }, boxWidth: 10 } },
+            tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${formatBRL(c.raw)}` } }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { color: '#8ea89a' } },
+            y: {
+              stacked: true,
+              grid: { color: 'rgba(142, 168, 154, 0.08)' },
+              ticks: { color: '#8ea89a', callback: v => 'R$ ' + (v / 1000).toFixed(0) + 'k' }
+            }
+          }
+        }
+      });
+    }
+
+    function renderInvAllocationChart(point) {
+      if (invCharts.allocation) invCharts.allocation.destroy();
+      const ctx = document.getElementById('inv-chart-allocation');
+      const groups = {};
+      point.assets.forEach(a => {
+        const key = invAllocMode === 'class' ? (a.assetClass || 'Renda Fixa') : (a.broker || 'BTG');
+        groups[key] = (groups[key] || 0) + (a.netValue || 0);
+      });
+      const entries = Object.entries(groups).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+      const colors = entries.map(([k], idx) => (invAllocMode === 'class' ? INV_CLASS_COLORS[k] : INV_BROKER_COLORS[k]) || CHART_COLORS[idx % CHART_COLORS.length]);
+
+      invCharts.allocation = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: entries.length ? entries.map(e => e[0]) : ['Sem dados'],
+          datasets: [{
+            data: entries.length ? entries.map(e => e[1]) : [1],
+            backgroundColor: entries.length ? colors : ['#122b20'],
+            borderWidth: 0,
+            hoverOffset: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '70%',
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: c => entries.length ? ` ${c.label}: ${formatBRL(c.raw)}` : ' Sem dados' } }
+          }
+        }
+      });
+
+      const listEl = document.getElementById('inv-allocation-list');
+      const total = point.netTotal || 0;
+      listEl.innerHTML = entries.map(([label, val], idx) => {
+        const pct = total > 0 ? (val / total) * 100 : 0;
+        return `
+          <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${colors[idx]}"></span>
+              <span class="text-slate-200 truncate">${label}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-slate-400">${pct.toFixed(1)}%</span>
+              <span class="text-white font-semibold">${formatBRL(val)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderInvReturnChart(series) {
+      if (invCharts.returns) invCharts.returns.destroy();
+      const ctx = document.getElementById('inv-chart-return');
+      const labels = series.map(s => formatMonthLabel(s.month));
+
+      invCharts.returns = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Rentabilidade Acumulada (%)',
+              data: series.map(s => Number(s.cumReturnPct.toFixed(2))),
+              borderColor: '#007a49',
+              backgroundColor: 'rgba(0, 96, 57, 0.25)',
+              fill: true,
+              borderWidth: 2.5,
+              tension: 0.3,
+              pointRadius: 4,
+              pointBackgroundColor: '#2fa06e'
+            },
+            {
+              label: 'Rentabilidade no Mês (%)',
+              data: series.map(s => s.monthReturnPct !== null ? Number(s.monthReturnPct.toFixed(2)) : 0),
+              borderColor: '#c9a84c',
+              borderDash: [5, 5],
+              fill: false,
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: 3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#8ea89a', font: { size: 11 } } },
+            tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${formatPctSigned(c.raw)}` } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#8ea89a' } },
+            y: {
+              grid: { color: 'rgba(142, 168, 154, 0.08)' },
+              ticks: { color: '#8ea89a', callback: v => v.toFixed(1) + '%' }
+            }
+          }
+        }
+      });
+    }
+
+    function renderInvAssetsTable() {
+      const broker = document.getElementById('inv-broker-select').value || 'ALL';
+      const month = document.getElementById('inv-month-select').value;
+      const clsFilter = document.getElementById('inv-filter-class').value;
+      const search = (document.getElementById('inv-filter-search').value || '').toLowerCase().trim();
+
+      const tbody = document.getElementById('inv-assets-tbody');
+      if (!month) {
+        tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-500">Nenhum mês selecionado.</td></tr>`;
+        return;
+      }
+
+      const data = getBrokerDataForMonth(month, broker);
+      const totalNet = data.netTotal || 0;
+      const filtered = data.assets
+        .filter(a => {
+          if (clsFilter !== 'ALL' && a.assetClass !== clsFilter) return false;
+          if (search && !(a.name || '').toLowerCase().includes(search) && !(a.code || '').toLowerCase().includes(search)) return false;
+          return true;
+        })
+        .sort((a, b) => (b.netValue || 0) - (a.netValue || 0));
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-500">Nenhum ativo encontrado com esses filtros.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(a => {
+        const pctCart = totalNet > 0 ? ((a.netValue || 0) / totalNet) * 100 : 0;
+        const analytics = computeAssetAnalytics(a, month, broker);
+        const gainCls = analytics.monthGainBrl != null ? (analytics.monthGainBrl >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500';
+        const retMCls = analytics.monthReturnPct != null ? (analytics.monthReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500';
+        const hasFlow = Number(a.manualFlow) && Number(a.manualFlow) !== 0;
+
+        return `
+          <tr class="hover:bg-slate-800/30 transition">
+            <td class="py-2.5 px-3 max-w-xs">
+              <div class="text-slate-100 font-medium truncate" title="${a.name}">${a.name}</div>
+              <div class="text-[10px] text-slate-400 truncate">${a.code}${a.rate ? ' • ' + a.rate : ''}${hasFlow ? ` • <span class="text-amber-300">Fluxo: ${formatBRL(a.manualFlow)}</span>` : ''}</div>
+            </td>
+            <td class="py-2.5 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">${a.assetClass}</span></td>
+            <td class="py-2.5 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-medium">${a.broker}</span></td>
+            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${formatQty(a.quantity)}</td>
+            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${formatPrice(a.price)}</td>
+            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${formatBRL(a.grossValue)}</td>
+            <td class="py-2.5 px-2 text-right font-semibold text-white whitespace-nowrap">${formatBRL(a.netValue)}</td>
+            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${pctCart.toFixed(1)}%</td>
+            <td class="py-2.5 px-2 text-right text-slate-400 whitespace-nowrap">${analytics.prevNet !== null ? formatBRL(analytics.prevNet) : '—'}</td>
+            <td class="py-2.5 px-2 text-right font-semibold whitespace-nowrap ${gainCls}">${analytics.monthGainBrl !== null ? (analytics.monthGainBrl > 0 ? '+' : '') + formatBRL(analytics.monthGainBrl) : '—'}</td>
+            <td class="py-2.5 px-2 text-right whitespace-nowrap">
+              <div class="font-semibold ${retMCls}">${formatPctSigned(analytics.monthReturnPct)}</div>
+              <div class="text-[10px] text-slate-400">Acum: ${formatPctSigned(analytics.cumReturnPct)}</div>
+            </td>
+            <td class="py-2.5 px-2 text-right">
+              <button onclick="openAssetFlowModal('${month}', '${a.broker}', '${a.id.replace(/'/g, "\\'")}')" title="Informar aporte/resgate pontual neste ativo" class="p-1.5 rounded-lg ${hasFlow ? 'text-amber-300 bg-amber-500/10' : 'text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10'} transition">
+                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function openAssetFlowModal(month, broker, assetId) {
+      const snap = invState.snapshots[month] && invState.snapshots[month].brokers && invState.snapshots[month].brokers[broker];
+      if (!snap) return;
+      const asset = snap.assets.find(a => a.id === assetId);
+      if (!asset) return;
+      activeAssetFlowTarget = { month, broker, assetId };
+      document.getElementById('inv-af-name').textContent = `${asset.name} (${formatMonthLabel(month)})`;
+      document.getElementById('inv-af-value').value = Number(asset.manualFlow) || 0;
+      document.getElementById('inv-asset-flow-modal').classList.remove('hidden');
+      document.getElementById('inv-asset-flow-modal').classList.add('flex');
+    }
+
+    function closeAssetFlowModal() {
+      activeAssetFlowTarget = null;
+      document.getElementById('inv-asset-flow-modal').classList.add('hidden');
+      document.getElementById('inv-asset-flow-modal').classList.remove('flex');
+    }
+
+    function saveAssetFlow(e) {
+      e.preventDefault();
+      if (!activeAssetFlowTarget) return;
+      const { month, broker, assetId } = activeAssetFlowTarget;
+      const snap = invState.snapshots[month] && invState.snapshots[month].brokers && invState.snapshots[month].brokers[broker];
+      const asset = snap && snap.assets.find(a => a.id === assetId);
+      if (!asset) return;
+      asset.manualFlow = parseFloat(document.getElementById('inv-af-value').value) || 0;
+      saveInvState();
+      closeAssetFlowModal();
+      renderInvAssetsTable();
+      showToast('Fluxo do ativo atualizado!', 'success');
+    }
+
+    function renderInvSnapshotsList() {
+      const listEl = document.getElementById('inv-snapshots-list');
+      const months = getSortedInvMonths('ALL').reverse();
+      const rows = [];
+      for (const m of months) {
+        const snap = invState.snapshots[m];
+        for (const [broker, bd] of Object.entries(snap.brokers || {})) {
+          rows.push({ month: m, broker, bd });
+        }
+      }
+      if (!rows.length) {
+        listEl.innerHTML = `<p class="text-xs text-slate-500 italic">Nenhum snapshot importado.</p>`;
+        return;
+      }
+      listEl.innerHTML = rows.map(({ month, broker, bd }) => {
+        const sumNet = (bd.assets || []).reduce((s, a) => s + (a.netValue || 0), 0);
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#040d09] border border-[#122b20] rounded-xl px-4 py-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-xs font-semibold">${formatMonthLabel(month)}</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 text-xs font-medium">${broker}</span>
+                <span class="text-xs text-slate-400 truncate">${bd.fileName || 'Extrato PDF'}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-slate-400">
+                <span>${(bd.assets || []).length} ativos</span>
+                <span>•</span>
+                <span class="text-white font-medium">Líquido: ${formatBRL(sumNet)}</span>
+                <span>•</span>
+                <span>Fluxo Externo:
+                  <input type="number" step="0.01" value="${Number(bd.netFlow) || 0}" onchange="updateSnapshotNetFlow('${month}', '${broker}', this.value)" class="w-24 bg-[#081812] border border-[#122b20] rounded px-1.5 py-0.5 text-[11px] text-white focus:outline-none focus:border-emerald-500 ml-1" />
+                </span>
+              </div>
+            </div>
+            <button onclick="promptDeleteInvSnapshot('${month}', '${broker}')" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-medium transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              Remover snapshot
+            </button>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function updateSnapshotNetFlow(month, broker, rawVal) {
+      const bd = invState.snapshots[month] && invState.snapshots[month].brokers && invState.snapshots[month].brokers[broker];
+      if (!bd) return;
+      bd.netFlow = parseFloat(rawVal) || 0;
+      saveInvState();
+      renderInvestmentsDashboard();
+      showToast(`Fluxo líquido de ${broker} (${formatMonthLabel(month)}) atualizado.`, 'success');
+    }
+
+    function promptDeleteInvSnapshot(month, broker) {
+      openConfirmModal(
+        `Remover snapshot ${broker} (${formatMonthLabel(month)})?`,
+        'Apenas os dados de investimentos deste mês e corretora serão apagados. Seus gastos e demais meses permanecem intactos.',
+        () => {
+          if (invState.snapshots[month] && invState.snapshots[month].brokers) {
+            delete invState.snapshots[month].brokers[broker];
+            if (Object.keys(invState.snapshots[month].brokers).length === 0) {
+              delete invState.snapshots[month];
+            }
+          }
+          saveInvState();
+          populateInvMonths();
+          renderInvestmentsDashboard();
+          showToast(`Snapshot ${broker} (${formatMonthLabel(month)}) removido.`, 'info');
+        }
+      );
+    }
+
+    // =========================================================================
     // INIT
     // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
+      loadInvState();
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -2139,6 +3947,32 @@
         if (confirmCallback) confirmCallback();
         closeConfirmModal();
       });
+
+      // Investments PDF input & dropzone
+      const invPdfInput = document.getElementById('inv-pdf-input');
+      const invDropzone = document.getElementById('inv-dropzone');
+      if (invPdfInput) {
+        invPdfInput.addEventListener('change', e => handleInvPdfUpload(e.target.files));
+      }
+      if (invDropzone) {
+        invDropzone.addEventListener('click', () => invPdfInput && invPdfInput.click());
+        invDropzone.addEventListener('dragover', e => {
+          e.preventDefault();
+          invDropzone.classList.add('border-emerald-500', 'bg-emerald-500/5');
+        });
+        invDropzone.addEventListener('dragleave', () => {
+          invDropzone.classList.remove('border-emerald-500', 'bg-emerald-500/5');
+        });
+        invDropzone.addEventListener('drop', e => {
+          e.preventDefault();
+          invDropzone.classList.remove('border-emerald-500', 'bg-emerald-500/5');
+          if (e.dataTransfer.files.length) handleInvPdfUpload(e.dataTransfer.files);
+        });
+      }
+      const prevMonthEl = document.getElementById('inv-prev-month');
+      const prevBrokerEl = document.getElementById('inv-prev-broker');
+      if (prevMonthEl) prevMonthEl.addEventListener('change', renderInvPreviewModalContent);
+      if (prevBrokerEl) prevBrokerEl.addEventListener('change', renderInvPreviewModalContent);
 
       // Dropzone
       const dropzone = document.getElementById('dropzone');
