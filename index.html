@@ -3990,7 +3990,8 @@
         return count > 0 ? { pct: (factor - 1) * 100, count } : { pct: null, count: 0 };
       };
 
-      const rowsHtml = INV_CLASS_ORDER.map(cls => {
+      const investmentClasses = INV_CLASS_ORDER.filter(cls => cls !== 'Conta Corrente');
+      const rowsHtml = investmentClasses.map(cls => {
         const monthlyResults = upto.map((s, idx) =>
           computeClassMonthlyReturn(cls, s.month, idx > 0 ? upto[idx - 1].month : null, brokerFilter)
         );
