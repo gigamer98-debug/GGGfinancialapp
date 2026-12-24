@@ -457,7 +457,7 @@
               </div>
               <div>
                 <h3 class="text-sm font-bold text-white">Importar Extratos de Investimentos</h3>
-                <p class="text-[11px] text-slate-400">Extrato Mensal BTG Pactual • Avenue & Clear em breve</p>
+                <p class="text-[11px] text-slate-400">Extrato Mensal BTG Pactual (BRL) e Avenue Securities (USD)</p>
               </div>
             </div>
             <span class="px-2.5 py-1 rounded-lg bg-[#c9a84c]/15 text-[#e6c975] border border-[#c9a84c]/30 text-[10px] font-semibold uppercase tracking-wide shrink-0">Patrimônio</span>
@@ -469,7 +469,7 @@
               <i data-lucide="file-up" class="w-5 h-5"></i>
             </div>
             <p class="text-sm font-semibold text-white">Arraste o PDF de investimentos aqui, ou clique</p>
-            <p class="text-xs text-slate-400 mt-1">Suporta <span class="text-slate-300 font-medium">.PDF</span> — Extrato Mensal consolidado <strong>BTG Pactual</strong> com pré-visualização e validação cruzada.</p>
+            <p class="text-xs text-slate-400 mt-1">Detecta automaticamente <span class="text-slate-300 font-medium">.PDF</span> do <strong>BTG Pactual (BRL)</strong> e da <strong>Avenue Securities (USD)</strong> com conversão cambial e validação cruzada.</p>
           </div>
 
           <!-- Compact Investment Snapshots History inside Right Column -->
@@ -582,13 +582,18 @@
           <select id="inv-broker-select" onchange="renderInvestmentsDashboard()" class="bg-[#081812] border border-[#122b20] rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
             <option value="ALL">Todas as corretoras</option>
             <option value="BTG">BTG Pactual</option>
-            <option value="Avenue">Avenue (em breve)</option>
+            <option value="Avenue">Avenue Securities (USD)</option>
             <option value="Clear">Clear (em breve)</option>
           </select>
 
+          <div id="inv-currency-toggle" class="hidden inline-flex rounded-xl bg-[#081812] p-1 border border-[#122b20] text-xs">
+            <button id="inv-curr-brl" onclick="setInvDisplayCurrency('BRL')" class="px-3 py-1.5 rounded-lg font-medium transition bg-emerald-600 text-white">BRL (R$)</button>
+            <button id="inv-curr-usd" onclick="setInvDisplayCurrency('USD')" class="px-3 py-1.5 rounded-lg font-medium transition text-slate-400 hover:text-white">USD ($)</button>
+          </div>
+
           <label class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition shadow-lg shadow-emerald-600/20 cursor-pointer">
             <i data-lucide="file-up" class="w-4 h-4"></i>
-            <span>Importar Extrato PDF (BTG)</span>
+            <span>Importar Extrato PDF (BTG / Avenue)</span>
             <input type="file" id="inv-pdf-input" accept=".pdf" class="hidden" />
           </label>
         </div>
@@ -601,13 +606,15 @@
             <i data-lucide="landmark" class="w-7 h-7"></i>
           </div>
           <h3 class="text-lg font-semibold text-white">Nenhum extrato de investimentos importado</h3>
-          <p class="text-sm text-slate-400 mt-1">Arraste o PDF do <strong>Extrato Mensal BTG Pactual</strong> aqui ou clique para selecionar. Leitura 100% local no navegador.</p>
-          <p class="text-[11px] text-slate-500 mt-2">Suporta BTG Pactual • Estrutura pronta para Avenue e Clear</p>
+          <p class="text-sm text-slate-400 mt-1">Arraste o PDF do <strong>BTG Pactual (BRL)</strong> ou da <strong>Avenue Securities (USD)</strong> aqui ou clique para selecionar. Leitura 100% local no navegador.</p>
+          <p class="text-[11px] text-slate-500 mt-2">Suporta BTG Pactual e Avenue Securities (Offshore) • Estrutura pronta para Clear</p>
         </div>
       </div>
 
       <!-- Investment Dashboard Content -->
       <div id="inv-content" class="hidden space-y-6">
+        <!-- Offshore Dividends / FX Strip (shown when Avenue data is present in selected month) -->
+        <div id="inv-offshore-strip" class="hidden bg-[#081812] border border-[#c9a84c]/30 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"></div>
         <!-- 4 KPI Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
@@ -747,6 +754,8 @@
                 <option value="Fundos de Investimento">Fundos de Investimento</option>
                 <option value="Renda Fixa">Renda Fixa</option>
                 <option value="Renda Variável">Renda Variável</option>
+                <option value="Renda Variável (Offshore)">Renda Variável (Offshore)</option>
+                <option value="Caixa (Offshore)">Caixa (Offshore)</option>
                 <option value="Conta Corrente">Conta Corrente</option>
               </select>
               <input id="inv-filter-search" oninput="renderInvAssetsTable()" type="text" placeholder="Buscar ativo ou código..." class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500 w-44 sm:w-52" />
@@ -801,8 +810,8 @@
 
       <!-- Body -->
       <div class="p-5 overflow-y-auto space-y-4 flex-1">
-        <!-- Controls: Month, Broker, Net Flow -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <!-- Controls: Month, Broker, Net Flow (+ FX Rate for USD) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
             <label class="block text-[11px] font-medium uppercase tracking-wide text-slate-400 mb-1.5">Mês de Referência</label>
             <input id="inv-prev-month" type="month" class="w-full bg-[#081812] border border-[#122b20] rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
@@ -816,10 +825,27 @@
             </select>
           </div>
           <div class="bg-[#040d09] border border-emerald-600/40 rounded-xl p-3.5">
-            <label class="block text-[11px] font-medium uppercase tracking-wide text-slate-400 mb-1.5">Fluxo Externo Líquido (R$)</label>
+            <label id="inv-prev-netflow-label" class="block text-[11px] font-medium uppercase tracking-wide text-slate-400 mb-1.5">Fluxo Externo Líquido (R$)</label>
             <input id="inv-prev-netflow" type="number" step="0.01" class="w-full bg-[#081812] border border-[#122b20] rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
-            <p class="text-[10px] text-slate-400 mt-1">Positivo = aporte • Negativo = retirada (editável)</p>
+            <p class="text-[10px] text-slate-400 mt-1">Positivo = aporte • Negativo = retirada</p>
           </div>
+          <div id="inv-prev-fx-box" class="hidden bg-[#040d09] border border-[#c9a84c]/40 rounded-xl p-3.5">
+            <div class="flex items-center justify-between gap-1 mb-1.5">
+              <label class="block text-[11px] font-medium uppercase tracking-wide text-[#e6c975]">Cotação USD/BRL</label>
+              <button type="button" onclick="refreshPendingFxRate()" class="text-[10px] text-emerald-400 hover:text-emerald-300 font-medium">Buscar PTAX</button>
+            </div>
+            <input id="inv-prev-fxrate" type="number" step="0.0001" value="5.8000" class="w-full bg-[#081812] border border-[#122b20] rounded-lg px-2.5 py-1.5 text-sm text-white focus:outline-none focus:border-[#c9a84c]" />
+            <p id="inv-prev-fx-status" class="text-[10px] text-slate-400 mt-1">Conversão USD → BRL</p>
+          </div>
+        </div>
+
+        <!-- Offshore Dividends Preview Box (Avenue only) -->
+        <div id="inv-prev-dividends-box" class="hidden bg-[#040d09] border border-[#c9a84c]/30 rounded-xl p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-[#e6c975]">Dividendos Offshore no Período (Avenue)</span>
+            <span id="inv-prev-dividends-sum" class="text-xs font-semibold text-emerald-400">US$ 0,00</span>
+          </div>
+          <div id="inv-prev-dividends-list" class="text-[11px] text-slate-400 space-y-1 max-h-24 overflow-y-auto"></div>
         </div>
 
         <!-- Cross-Validation Cards: Calculated vs PDF Summary -->
@@ -2532,6 +2558,7 @@
     // =========================================================================
     let invState = { snapshots: {} };
     let invAllocMode = 'class'; // 'class' | 'broker'
+    let invDisplayCurrency = 'BRL'; // 'BRL' | 'USD' (used when broker === 'Avenue')
     let pendingInvImport = null;
     let activeAssetFlowTarget = null; // { month, broker, assetId }
     const invCharts = {};
@@ -2540,18 +2567,30 @@
       'Fundos de Investimento',
       'Renda Fixa',
       'Renda Variável',
+      'Renda Variável (Offshore)',
+      'Caixa (Offshore)',
       'Conta Corrente'
     ];
     const INV_CLASS_COLORS = {
       'Fundos de Investimento': '#006039',
       'Renda Fixa': '#2fa06e',
       'Renda Variável': '#c9a84c',
+      'Renda Variável (Offshore)': '#14b8a6',
+      'Caixa (Offshore)': '#60a5fa',
       'Conta Corrente': '#38bdf8'
     };
     const INV_BROKER_COLORS = {
       'BTG': '#006039',
       'Avenue': '#c9a84c',
       'Clear': '#38bdf8'
+    };
+
+    const EN_MONTHS = {
+      january: '01', february: '02', march: '03', april: '04',
+      may: '05', june: '06', july: '07', august: '08',
+      september: '09', october: '10', november: '11', december: '12',
+      jan: '01', feb: '02', mar: '03', apr: '04',
+      jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12'
     };
 
     function loadInvState() {
@@ -2593,11 +2632,103 @@
       return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
     }
 
-    function formatPrice(val) {
+    function formatUSD(val) {
+      const n = Number(val) || 0;
+      const absStr = Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `${n < 0 ? '-' : ''}US$ ${absStr}`;
+    }
+
+    function formatInvMoney(val, currency = 'BRL') {
+      return currency === 'USD' ? formatUSD(val) : formatBRL(val);
+    }
+
+    function formatPrice(val, currency = 'BRL') {
       if (val === null || val === undefined || isNaN(val)) return '—';
       const n = Number(val);
       const maxDec = Math.abs(n) < 20 ? 4 : 2;
+      if (currency === 'USD') {
+        return `${n < 0 ? '-' : ''}US$ ${Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: maxDec })}`;
+      }
       return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: maxDec });
+    }
+
+    function parseUsNumber(raw) {
+      if (raw === null || raw === undefined) return NaN;
+      let s = String(raw).trim();
+      if (!s || s === '-' || s === '--' || s === '–' || s === '—' || s.toUpperCase() === 'N/A') return NaN;
+      s = s.replace(/\$/g, '').replace(/%/g, '').replace(/\s+/g, '');
+      if (s.startsWith('(') && s.endsWith(')')) s = '-' + s.slice(1, -1);
+      // US format: commas are thousands separators, dot is decimal separator
+      s = s.replace(/,/g, '');
+      const n = parseFloat(s);
+      return isNaN(n) ? NaN : n;
+    }
+
+    async function fetchUsdBrlForMonth(ym) {
+      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) {
+        return { rate: 5.80, source: 'Estimativa padrão (edite se necessário)' };
+      }
+      const [yr, mo] = ym.split('-').map(Number);
+      const lastDayOfMonth = new Date(yr, mo, 0);
+      const today = new Date();
+      const endDate = lastDayOfMonth > today ? today : lastDayOfMonth;
+      const startDate = new Date(endDate.getTime() - 10 * 86400 * 1000);
+
+      const pad2 = n => String(n).padStart(2, '0');
+      const fmtMdy = d => `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}-${d.getFullYear()}`;
+      const fmtYmd = d => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+
+      // 1. Try Banco Central do Brasil (PTAX)
+      try {
+        const url = `https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@dataInicial='${fmtMdy(startDate)}'&@dataFinalCotacao='${fmtMdy(endDate)}'&$format=json&$orderby=dataHoraCotacao%20desc&$top=1`;
+        const resp = await fetch(url);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && Array.isArray(data.value) && data.value.length > 0) {
+            const item = data.value[0];
+            const rate = Number(item.cotacaoVenda || item.cotacaoCompra);
+            if (rate > 1) {
+              const dt = String(item.dataHoraCotacao || '').slice(0, 10);
+              return { rate: Number(rate.toFixed(4)), source: `PTAX BCB (${formatDateBR(dt)})` };
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Falha ao buscar PTAX BCB:', e);
+      }
+
+      // 2. Fallback: AwesomeAPI historical window
+      try {
+        const url2 = `https://economia.awesomeapi.com.br/json/daily/USD-BRL/10?start_date=${fmtYmd(startDate)}&end_date=${fmtYmd(endDate)}`;
+        const resp2 = await fetch(url2);
+        if (resp2.ok) {
+          const arr = await resp2.json();
+          if (Array.isArray(arr) && arr.length > 0) {
+            const rate = Number(arr[0].bid || arr[0].ask);
+            if (rate > 1) {
+              return { rate: Number(rate.toFixed(4)), source: 'AwesomeAPI (fechamento do mês)' };
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Falha ao buscar AwesomeAPI histórico:', e);
+      }
+
+      // 3. Fallback: AwesomeAPI latest USD/BRL
+      try {
+        const resp3 = await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL');
+        if (resp3.ok) {
+          const obj = await resp3.json();
+          const rate = obj && obj.USDBRL ? Number(obj.USDBRL.bid || obj.USDBRL.ask) : 0;
+          if (rate > 1) {
+            return { rate: Number(rate.toFixed(4)), source: 'AwesomeAPI (cotação atual — ajuste se necessário)' };
+          }
+        }
+      } catch (e) {
+        console.warn('Falha ao buscar AwesomeAPI atual:', e);
+      }
+
+      return { rate: 5.80, source: 'Estimativa padrão (edite se necessário)' };
     }
 
     // --- BTG PDF Text Normalization (handles \u0000 for 'a' and 'fi' ligatures) ---
@@ -3303,23 +3434,405 @@
       };
     }
 
-    // --- PDF Upload & Preview Modal Flow ---
+    // --- AVENUE SECURITIES (OFFSHORE / USD) PDF PARSER ---
+    function parseAvenuePDF(lines, fileName) {
+      const cleanLines = lines.map(l => {
+        const rawClean = String(l.raw || l.text || '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim();
+        return { page: l.page, text: rawClean, norm: normalizeText(rawClean) };
+      }).filter(l => l.text);
+
+      // 1. Reference month: "Month DD, YYYY - Month DD, YYYY"
+      let refMonth = null;
+      const headText = cleanLines.filter(l => l.page <= 2).map(l => l.text).join(' ');
+      const rangeRx = /(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+(\d{4})\s*[-–to]+\s*(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+(\d{4})/i;
+      const rangeM = headText.match(rangeRx);
+      if (rangeM) {
+        const mm = EN_MONTHS[rangeM[3].toLowerCase()];
+        if (mm) refMonth = `${rangeM[4]}-${mm}`;
+      }
+      if (!refMonth) {
+        const singleM = headText.match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+(\d{4})/i);
+        if (singleM) {
+          const mm = EN_MONTHS[singleM[1].toLowerCase()];
+          if (mm) refMonth = `${singleM[2]}-${mm}`;
+        }
+      }
+      if (!refMonth) {
+        const fn1 = fileName.match(/(20\d{2})[-_](\d{2})/);
+        if (fn1) refMonth = `${fn1[1]}-${fn1[2]}`;
+        else refMonth = new Date().toISOString().slice(0, 7);
+      }
+
+      const extractUsDollars = (str) => {
+        const out = [];
+        const rx = /(?:^|\s)(\(?-?\$?\s*\d{1,3}(?:,\d{3})*\.\d{2}\)?)(?=\s|$)/g;
+        let m;
+        while ((m = rx.exec(str)) !== null) {
+          const v = parseUsNumber(m[1]);
+          if (!isNaN(v)) out.push(v);
+        }
+        return out;
+      };
+
+      // 2. Page 1 Summary & Page 2-4 sections
+      let cashOpening = null, cashClosing = null;
+      let secOpening = null, secClosing = null;
+      let eqHoldOpening = null, eqHoldClosing = null;
+      let taxableDividendsUsd = null, nonResidentTaxUsd = null;
+      let totalPricedPortfolioUsd = null;
+      let page2CashUsd = null;
+      let page4CashUsd = null;
+
+      const equities = [];
+      const dividendsList = [];
+      const detectedFlows = [];
+
+      let inEquities = false;
+      let inActivity = false;
+      let inCashPage = false;
+      let pendingDescLines = [];
+
+      // Anchor regex: [TICKER] [C|M] [QTY] [$? PRICE] [$? MARKET_VAL] [$? LAST_PERIOD | --] [%_CHANGE | --]
+      const equityAnchorRx = /\b([A-Z]{1,5}(?:\.[A-Z]{1,2})?)\s+([CM])\s+([\d,]+(?:\.\d+)?)\s+\$?\s*([\d,]+(?:\.\d+)?)\s+\$?\s*([\d,]+(?:\.\d+)?)\s+((?:--|-|N\/A|\$?\s*[\d,]+(?:\.\d+)?))\s+((?:--|-|N\/A|[+\-]?\s*\d+(?:\.\d+)?))\s*%?/;
+
+      for (let i = 0; i < cleanLines.length; i++) {
+        const l = cleanLines[i];
+        const txt = l.text;
+        const norm = l.norm;
+
+        // --- Page 1 Summary extraction ---
+        if (l.page === 1) {
+          if (/TOTAL\s+CASH\s*&\s*CASH\s+EQUIVALENTS/.test(norm)) {
+            const nums = extractUsDollars(txt);
+            if (nums.length >= 2) { cashOpening = nums[0]; cashClosing = nums[1]; }
+            else if (nums.length === 1) { cashClosing = nums[0]; }
+          } else if (/^(SECURITIES|TOTAL\s+SECURITIES|PRICED\s+PORTFOLIO)\b/.test(norm)) {
+            const nums = extractUsDollars(txt);
+            if (nums.length >= 2) { secOpening = nums[0]; secClosing = nums[1]; }
+            else if (nums.length === 1) { secClosing = nums[0]; }
+          } else if (/TOTAL\s+EQUITY\s+HOLDINGS/.test(norm)) {
+            const nums = extractUsDollars(txt);
+            if (nums.length >= 2) { eqHoldOpening = nums[0]; eqHoldClosing = nums[1]; }
+            else if (nums.length === 1) { eqHoldClosing = nums[0]; }
+          } else if (/TAXABLE\s+DIVIDENDS/.test(norm)) {
+            const nums = extractUsDollars(txt);
+            if (nums.length >= 1) taxableDividendsUsd = nums[0];
+          } else if (/NON-?RESIDENT\s+TAX\s+PAID/.test(norm)) {
+            const nums = extractUsDollars(txt);
+            if (nums.length >= 1) nonResidentTaxUsd = Math.abs(nums[0]);
+          }
+        }
+
+        // --- Global Portfolio Summary / Total Priced Portfolio & Cash totals ---
+        if (/TOTAL\s+PRICED\s+PORTFOLIO/.test(norm)) {
+          const nums = extractUsDollars(txt);
+          if (nums.length >= 1) totalPricedPortfolioUsd = nums[0];
+          inEquities = false;
+          pendingDescLines = [];
+          continue;
+        }
+        if (/^TOTAL\s+CASH\b/.test(norm) && !/EQUIVALENTS/.test(norm)) {
+          const nums = extractUsDollars(txt);
+          if (nums.length >= 1) page2CashUsd = nums[0];
+          continue;
+        }
+
+        // --- Section switches ---
+        if (/EQUITIES\s*\/\s*OPTIONS/.test(norm)) {
+          inEquities = true;
+          inActivity = false;
+          inCashPage = false;
+          pendingDescLines = [];
+          continue;
+        }
+        if (/TOTAL\s+EQUITIES/.test(norm)) {
+          inEquities = false;
+          pendingDescLines = [];
+          continue;
+        }
+        if (/ACCOUNT\s+ACTIVITY/.test(norm) && txt.length < 40) {
+          inEquities = false;
+          inActivity = true;
+          inCashPage = false;
+          pendingDescLines = [];
+          continue;
+        }
+        if (/CASH\s*&\s*CASH\s+EQUIVALENTS/.test(norm) && l.page >= 3 && txt.length < 50) {
+          inEquities = false;
+          inActivity = false;
+          inCashPage = true;
+          continue;
+        }
+        if (/^(IMPORTANT\s+DISCLOSURES|GLOSSARY|TERMS\s+AND\s+CONDITIONS|FEE\s+SCHEDULE|MARGIN\s+DISCLOSURE)/.test(norm)) {
+          inEquities = false;
+          inActivity = false;
+          inCashPage = false;
+          continue;
+        }
+
+        // --- Section: EQUITIES / OPTIONS ---
+        if (inEquities) {
+          if (/^(DESCRIPTION|SYMBOL|ACCOUNT\s+TYPE|QUANTITY|PRICE|MARKET\s+VALUE|LAST\s+PERIOD|EST\.?\s+ANNUAL|PORTFOLIO\s+SUMMARY|PAGE\s+\d+|AVENUE\s+ACCOUNT|STATEMENT\s+PERIOD|AS\s+OF)/.test(norm)) {
+            pendingDescLines = [];
+            continue;
+          }
+
+          const m = txt.match(equityAnchorRx);
+          if (m) {
+            const ticker = m[1].toUpperCase();
+            const qty = parseUsNumber(m[3]);
+            const priceUsd = parseUsNumber(m[4]);
+            const marketValUsd = parseUsNumber(m[5]);
+            const prevValUsd = parseUsNumber(m[6]);
+            const pctChange = parseUsNumber(m[7]);
+
+            const beforeTicker = txt.slice(0, m.index).trim();
+            const tickerNoDot = ticker.replace(/\./g, '');
+            const descTokens = [...pendingDescLines, beforeTicker]
+              .map(s => s.trim())
+              .filter(s => s && s.toUpperCase() !== ticker && s.toUpperCase() !== tickerNoDot && !/^[A-Z0-9]{9}$/.test(s));
+            const cleanDesc = descTokens.join(' ').replace(/\s+/g, ' ').trim();
+            const displayName = cleanDesc ? `${ticker} — ${cleanDesc}` : ticker;
+            const assetId = `AVENUE::EQUITY::${ticker}`;
+
+            if (!isNaN(marketValUsd) && marketValUsd > 0 && !equities.some(a => a.id === assetId)) {
+              equities.push({
+                id: assetId,
+                broker: 'Avenue',
+                assetClass: 'Renda Variável (Offshore)',
+                name: displayName,
+                code: ticker,
+                originalCurrency: 'USD',
+                quantity: isNaN(qty) ? 0 : qty,
+                originalPrice: isNaN(priceUsd) ? 0 : priceUsd,
+                originalGrossValue: marketValUsd,
+                originalNetValue: marketValUsd,
+                originalPrevValue: isNaN(prevValUsd) ? null : prevValUsd,
+                price: 0,
+                grossValue: 0,
+                ir: 0,
+                iof: 0,
+                netValue: 0,
+                prevNetValue: null,
+                nominalVariation: isNaN(prevValUsd) ? null : Number((marketValUsd - prevValUsd).toFixed(2)),
+                monthReturnPct: isNaN(pctChange) ? null : pctChange,
+                manualFlow: 0
+              });
+            }
+            pendingDescLines = [];
+            continue;
+          }
+
+          // Accumulate multi-line descriptions (e.g. "Berkshire Hathaway Inc. - Class B", "BRKB")
+          if (txt.length >= 2 && !/^\$?\d/.test(txt)) {
+            pendingDescLines.push(txt);
+            if (pendingDescLines.length > 3) pendingDescLines.shift();
+          }
+          continue;
+        }
+
+        // --- Section: CASH & CASH EQUIVALENTS (Page 4) ---
+        if (inCashPage) {
+          if (/TOTAL\s+CASH|ENDING\s+BALANCE|CLOSING\s+BALANCE|JP\s*MORGAN|MONEY\s+MARKET|SWEEP/.test(norm)) {
+            const nums = extractUsDollars(txt);
+            if (nums.length >= 1) page4CashUsd = nums[nums.length - 1];
+          }
+          continue;
+        }
+
+        // --- Section: ACCOUNT ACTIVITY (Page 3) ---
+        if (inActivity) {
+          const dateM = txt.match(/\b(\d{2}\/\d{2}\/\d{2,4}|\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2})\b/i);
+          if (!dateM) continue;
+          const nums = extractUsDollars(txt);
+          if (!nums.length) continue;
+          const amount = nums[nums.length - 1];
+
+          const isDivTax = /RETENCAO\s+IMPOSTOS|NON-?RESIDENT\s+TAX|WITHHOLDING\s+TAX|TAX\s+ON\s+DIVIDEND/.test(norm);
+          const isDivCredit = !isDivTax && (/CREDITO\s+DIVIDENDOS|\bDIVIDEND\b|\bDIV\b/.test(norm));
+          const tickerM = txt.match(/\b([A-Z]{2,5}(?:\.[A-Z])?)\b/);
+
+          if (isDivCredit) {
+            dividendsList.push({
+              date: dateM[1],
+              ticker: tickerM ? tickerM[1] : '',
+              type: 'dividend',
+              description: txt,
+              amount: Math.abs(amount)
+            });
+            continue;
+          }
+          if (isDivTax) {
+            dividendsList.push({
+              date: dateM[1],
+              ticker: tickerM ? tickerM[1] : '',
+              type: 'tax',
+              description: txt,
+              amount: -Math.abs(amount)
+            });
+            continue;
+          }
+
+          const isExtFlow = /\b(DEPOSIT|WIRE|REMESSA|WITHDRAWAL|ACH|CAMBIO|PIX|TED|OUTGOING|INCOMING\s+FUNDS|CLIENT\s+TRANSFER)\b/.test(norm);
+          const isInternal = /DIVIDEND|IMPOSTO|TAX|BUY|SELL|PURCHASE|SALE|SWEEP|MONEY\s+MARKET|REINVEST|FEE|INTEREST|RETENCAO|OPENING\s+BALANCE|CLOSING\s+BALANCE/.test(norm);
+          if (isExtFlow && !isInternal) {
+            let signedAmt = amount;
+            if (/WITHDRAWAL|OUTGOING|SAIDA|RETIRADA/.test(norm) && signedAmt > 0) signedAmt = -signedAmt;
+            if (/DEPOSIT|INCOMING|REMESSA\s+RECEBIDA|ENTRADA/.test(norm) && signedAmt < 0) signedAmt = Math.abs(signedAmt);
+            detectedFlows.push({
+              date: dateM[1],
+              description: txt,
+              amount: signedAmt
+            });
+          }
+          continue;
+        }
+      }
+
+      // 3. Assemble Cash asset (AVENUE::CASH::USD)
+      const finalCashUsd = page2CashUsd ?? cashClosing ?? page4CashUsd ?? 0;
+      const assets = [...equities];
+      if (finalCashUsd > 0 || (cashOpening && cashOpening > 0)) {
+        assets.push({
+          id: 'AVENUE::CASH::USD',
+          broker: 'Avenue',
+          assetClass: 'Caixa (Offshore)',
+          name: 'Caixa USD / JP Morgan Money Market',
+          code: 'USD',
+          originalCurrency: 'USD',
+          quantity: 1,
+          originalPrice: finalCashUsd,
+          originalGrossValue: finalCashUsd,
+          originalNetValue: finalCashUsd,
+          originalPrevValue: cashOpening,
+          price: 0,
+          grossValue: 0,
+          ir: 0,
+          iof: 0,
+          netValue: 0,
+          prevNetValue: null,
+          nominalVariation: cashOpening !== null ? Number((finalCashUsd - cashOpening).toFixed(2)) : null,
+          monthReturnPct: null,
+          manualFlow: 0
+        });
+      }
+
+      // 4. Dividends summary (prefer Page 1 summary, fallback to Page 3 activity sum)
+      const actDivGross = dividendsList.filter(d => d.type === 'dividend').reduce((s, d) => s + d.amount, 0);
+      const actDivTax = Math.abs(dividendsList.filter(d => d.type === 'tax').reduce((s, d) => s + d.amount, 0));
+      const divGrossUsd = taxableDividendsUsd !== null ? taxableDividendsUsd : actDivGross;
+      const divTaxUsd = nonResidentTaxUsd !== null ? nonResidentTaxUsd : actDivTax;
+      const divNetUsd = Number((divGrossUsd - divTaxUsd).toFixed(2));
+
+      // 5. Totals in USD
+      const calcTotalUsd = assets.reduce((s, a) => s + (a.originalNetValue || 0), 0);
+      const summaryTotalUsd = totalPricedPortfolioUsd ?? eqHoldClosing ?? ((secClosing || 0) + (finalCashUsd || 0)) ?? calcTotalUsd;
+      const summaryPrevTotalUsd = eqHoldOpening ?? ((secOpening != null && cashOpening != null) ? (secOpening + cashOpening) : null);
+      const netFlowUsd = Number(detectedFlows.reduce((s, f) => s + f.amount, 0).toFixed(2));
+
+      return {
+        fileName,
+        broker: 'Avenue',
+        currency: 'USD',
+        fxRate: 5.80,
+        fxSource: 'Buscando PTAX...',
+        month: refMonth,
+        summary: {
+          grossTotal: summaryTotalUsd,
+          netTotal: summaryTotalUsd,
+          prevGrossTotal: summaryPrevTotalUsd,
+          prevNetTotal: summaryPrevTotalUsd,
+          originalGrossTotal: summaryTotalUsd,
+          originalNetTotal: summaryTotalUsd,
+          originalPrevNetTotal: summaryPrevTotalUsd,
+          byMarket: {
+            'RENDA VARIAVEL (OFFSHORE)': { net: secClosing },
+            'CAIXA (OFFSHORE)': { net: finalCashUsd }
+          }
+        },
+        dividends: {
+          grossUsd: Number(divGrossUsd.toFixed(2)),
+          taxUsd: Number(divTaxUsd.toFixed(2)),
+          netUsd: divNetUsd,
+          items: dividendsList
+        },
+        calcGrossTotal: calcTotalUsd,
+        calcNetTotal: calcTotalUsd,
+        netFlow: netFlowUsd,
+        detectedFlows,
+        rfDebugLines: [],
+        assets
+      };
+    }
+
+    function applyFxRateToAssets(assets, fxRate) {
+      const fx = Number(fxRate) > 0 ? Number(fxRate) : 1;
+      return assets.map(a => {
+        if (a.originalCurrency !== 'USD') return a;
+        const origPrice = Number(a.originalPrice) || 0;
+        const origGross = Number(a.originalGrossValue) || 0;
+        const origNet = Number(a.originalNetValue) || 0;
+        const origPrev = a.originalPrevValue != null ? Number(a.originalPrevValue) : null;
+        return {
+          ...a,
+          price: Number((origPrice * fx).toFixed(4)),
+          grossValue: Number((origGross * fx).toFixed(2)),
+          netValue: Number((origNet * fx).toFixed(2)),
+          prevNetValue: origPrev !== null ? Number((origPrev * fx).toFixed(2)) : null
+        };
+      });
+    }
+
+    async function refreshPendingFxRate() {
+      if (!pendingInvImport || pendingInvImport.currency !== 'USD') return;
+      const month = document.getElementById('inv-prev-month').value || pendingInvImport.month;
+      const statusEl = document.getElementById('inv-prev-fx-status');
+      if (statusEl) statusEl.textContent = 'Consultando PTAX BCB / AwesomeAPI...';
+      const res = await fetchUsdBrlForMonth(month);
+      if (!pendingInvImport) return;
+      pendingInvImport.fxRate = res.rate;
+      pendingInvImport.fxSource = res.source;
+      const fxInp = document.getElementById('inv-prev-fxrate');
+      if (fxInp) fxInp.value = res.rate.toFixed(4);
+      if (statusEl) statusEl.textContent = res.source;
+      renderInvPreviewModalContent();
+    }
+
+    // --- PDF Upload & Preview Modal Flow (Auto-detects BTG vs Avenue) ---
     async function handleInvPdfUpload(fileList) {
       const file = fileList && fileList[0];
       if (!file) return;
       if (!file.name.toLowerCase().endsWith('.pdf')) {
-        showToast('Selecione um arquivo PDF do extrato mensal BTG Pactual.', 'warning');
+        showToast('Selecione um arquivo PDF de extrato mensal (BTG Pactual ou Avenue Securities).', 'warning');
         return;
       }
 
       showToast(`Lendo "${file.name}"...`, 'info');
       try {
         const buffer = await file.arrayBuffer();
-        const parsed = await parseBtgInvestmentPdf(buffer, file.name);
+        if (!window.pdfjsLib) {
+          throw new Error('Biblioteca PDF.js não carregada. Verifique sua conexão.');
+        }
+        const pdf = await pdfjsLib.getDocument({ data: buffer.slice(0) }).promise;
+        const lines = await extractPdfLines(pdf);
+        const headRaw = lines.filter(l => l.page <= 2).map(l => l.raw || l.text).join(' ');
+        const isAvenue = /AVENUE/i.test(headRaw) && /(PORTFOLIO\s+SUMMARY|AVENUE\s+ACCOUNT\s+NUMBER|AVENUE\s+SECURITIES)/i.test(headRaw);
+
+        let parsed;
+        if (isAvenue) {
+          parsed = parseAvenuePDF(lines, file.name);
+          const fxInfo = await fetchUsdBrlForMonth(parsed.month);
+          parsed.fxRate = fxInfo.rate;
+          parsed.fxSource = fxInfo.source;
+        } else {
+          parsed = await parseBtgInvestmentPdf(buffer, file.name);
+          parsed.currency = 'BRL';
+          parsed.fxRate = 1;
+        }
         pendingInvImport = parsed;
         openInvPreviewModal();
       } catch (err) {
-        console.error('Erro ao ler PDF BTG:', err);
+        console.error('Erro ao ler PDF:', err);
         showToast(`Erro ao processar PDF: ${err.message || 'verifique o arquivo.'}`, 'error');
       } finally {
         const inp1 = document.getElementById('inv-pdf-input');
@@ -3331,10 +3844,21 @@
 
     function openInvPreviewModal() {
       if (!pendingInvImport) return;
-      document.getElementById('inv-prev-filename').textContent = pendingInvImport.fileName;
+      const isUsd = pendingInvImport.currency === 'USD';
+      document.getElementById('inv-prev-filename').textContent = `${pendingInvImport.fileName}${isUsd ? ' • Offshore (USD)' : ' • Brasil (BRL)'}`;
       document.getElementById('inv-prev-month').value = pendingInvImport.month;
       document.getElementById('inv-prev-broker').value = pendingInvImport.broker;
       document.getElementById('inv-prev-netflow').value = pendingInvImport.netFlow;
+      document.getElementById('inv-prev-netflow-label').textContent = isUsd ? 'Fluxo Externo Líquido (US$)' : 'Fluxo Externo Líquido (R$)';
+
+      const fxBox = document.getElementById('inv-prev-fx-box');
+      if (fxBox) {
+        fxBox.classList.toggle('hidden', !isUsd);
+        if (isUsd) {
+          document.getElementById('inv-prev-fxrate').value = Number(pendingInvImport.fxRate || 5.80).toFixed(4);
+          document.getElementById('inv-prev-fx-status').textContent = pendingInvImport.fxSource || 'Conversão USD → BRL';
+        }
+      }
 
       renderInvPreviewModalContent();
       document.getElementById('inv-preview-modal').classList.remove('hidden');
@@ -3380,95 +3904,167 @@
       if (!pendingInvImport) return;
       const month = document.getElementById('inv-prev-month').value || pendingInvImport.month;
       const broker = document.getElementById('inv-prev-broker').value || pendingInvImport.broker;
+      const isUsd = pendingInvImport.currency === 'USD';
+      const fxRate = isUsd ? (parseFloat(document.getElementById('inv-prev-fxrate').value) || pendingInvImport.fxRate || 5.80) : 1;
+      if (isUsd) pendingInvImport.fxRate = fxRate;
+
       const exists = Boolean(invState.snapshots[month] && invState.snapshots[month].brokers && invState.snapshots[month].brokers[broker]);
       document.getElementById('inv-prev-overwrite-warn').classList.toggle('hidden', !exists);
 
-      const calcGross = pendingInvImport.assets.reduce((s, a) => s + (a.grossValue || 0), 0);
-      const calcNet = pendingInvImport.assets.reduce((s, a) => s + (a.netValue || 0), 0);
-      const pdfGross = pendingInvImport.summary.grossTotal ?? calcGross;
-      const pdfNet = pendingInvImport.summary.netTotal ?? calcNet;
-      const diffNet = calcNet - pdfNet;
-      const isClose = Math.abs(diffNet) < 1.0;
+      const displayAssets = isUsd ? applyFxRateToAssets(pendingInvImport.assets, fxRate) : pendingInvImport.assets;
 
-      const byClassMap = [
-        { label: 'Fundos de Investimento', sumKey: 'FUNDOS DE INVESTIMENTO' },
-        { label: 'Renda Fixa', sumKey: 'RENDA FIXA' },
-        { label: 'Renda Variável', sumKey: 'RENDA VARIAVEL' },
-        { label: 'Conta Corrente', sumKey: 'CONTA CORRENTE' }
-      ];
-      const classCheckHtml = byClassMap.map(m => {
-        const calcC = pendingInvImport.assets.filter(a => a.assetClass === m.label).reduce((s, a) => s + (a.netValue || 0), 0);
-        const sumEntry = pendingInvImport.summary.byMarket && pendingInvImport.summary.byMarket[m.sumKey];
-        const sumC = sumEntry ? (sumEntry.net ?? sumEntry.gross ?? null) : null;
-        const diffC = sumC !== null ? calcC - sumC : null;
-        const okC = diffC !== null && Math.abs(diffC) < 1.0;
-        return `
-          <div class="flex items-center justify-between text-[11px] bg-[#081812] border ${okC ? 'border-[#122b20]' : (diffC !== null ? 'border-amber-500/40' : 'border-[#122b20]')} rounded-lg px-2.5 py-1.5">
-            <span class="text-slate-300 truncate">${m.label}</span>
-            <span class="font-medium shrink-0 ml-2 ${okC ? 'text-emerald-400' : (diffC !== null ? 'text-amber-300' : 'text-slate-300')}">
-              ${formatBRL(calcC)}${sumC !== null ? ` / ${formatBRL(sumC)} (${okC ? 'OK' : (diffC > 0 ? '+' : '') + formatBRL(diffC)})` : ''}
-            </span>
+      if (isUsd) {
+        const calcUsd = displayAssets.reduce((s, a) => s + (a.originalNetValue || 0), 0);
+        const calcBrl = displayAssets.reduce((s, a) => s + (a.netValue || 0), 0);
+        const pdfUsd = pendingInvImport.summary.originalNetTotal ?? pendingInvImport.summary.netTotal ?? calcUsd;
+        const pdfBrl = pdfUsd * fxRate;
+        const diffUsd = calcUsd - pdfUsd;
+        const isClose = Math.abs(diffUsd) < 1.0;
+
+        const eqUsd = displayAssets.filter(a => a.assetClass === 'Renda Variável (Offshore)').reduce((s, a) => s + (a.originalNetValue || 0), 0);
+        const cashUsd = displayAssets.filter(a => a.assetClass === 'Caixa (Offshore)').reduce((s, a) => s + (a.originalNetValue || 0), 0);
+
+        document.getElementById('inv-prev-validation').innerHTML = `
+          <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
+            <span class="text-[11px] uppercase text-slate-400 font-medium">Total Calculado (Ativos)</span>
+            <p class="text-lg font-bold text-emerald-400 mt-1">${formatUSD(calcUsd)}</p>
+            <p class="text-[11px] text-slate-400">Convertido: ${formatBRL(calcBrl)}</p>
+          </div>
+          <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
+            <span class="text-[11px] uppercase text-slate-400 font-medium">Total Priced Portfolio (PDF)</span>
+            <p class="text-lg font-bold text-white mt-1">${formatUSD(pdfUsd)}</p>
+            <p class="text-[11px] text-slate-400">Convertido: ${formatBRL(pdfBrl)}</p>
+          </div>
+          <div class="bg-[#040d09] border ${isClose ? 'border-emerald-500/40' : 'border-amber-500/40'} rounded-xl p-3.5">
+            <span class="text-[11px] uppercase text-slate-400 font-medium">Validação Cruzada (USD)</span>
+            <p class="text-lg font-bold mt-1 ${isClose ? 'text-emerald-400' : 'text-amber-300'}">${isClose ? 'Conferido' : (diffUsd > 0 ? '+' : '') + formatUSD(diffUsd)}</p>
+            <p class="text-[11px] text-slate-400">${isClose ? 'Soma bate com o Total Priced Portfolio' : 'Diferença entre ativos lidos e PDF'}</p>
+          </div>
+          <div class="md:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="flex items-center justify-between text-[11px] bg-[#081812] border border-[#122b20] rounded-lg px-2.5 py-1.5">
+              <span class="text-slate-300">Renda Variável (Offshore)</span>
+              <span class="font-medium text-emerald-400">${formatUSD(eqUsd)} (${formatBRL(eqUsd * fxRate)})</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] bg-[#081812] border border-[#122b20] rounded-lg px-2.5 py-1.5">
+              <span class="text-slate-300">Caixa (Offshore)</span>
+              <span class="font-medium text-sky-400">${formatUSD(cashUsd)} (${formatBRL(cashUsd * fxRate)})</span>
+            </div>
           </div>
         `;
-      }).join('');
+      } else {
+        const calcGross = displayAssets.reduce((s, a) => s + (a.grossValue || 0), 0);
+        const calcNet = displayAssets.reduce((s, a) => s + (a.netValue || 0), 0);
+        const pdfGross = pendingInvImport.summary.grossTotal ?? calcGross;
+        const pdfNet = pendingInvImport.summary.netTotal ?? calcNet;
+        const diffNet = calcNet - pdfNet;
+        const isClose = Math.abs(diffNet) < 1.0;
 
-      document.getElementById('inv-prev-validation').innerHTML = `
-        <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
-          <span class="text-[11px] uppercase text-slate-400 font-medium">Total Calculado (Ativos)</span>
-          <p class="text-lg font-bold text-emerald-400 mt-1">${formatBRL(calcNet)}</p>
-          <p class="text-[11px] text-slate-400">Bruto: ${formatBRL(calcGross)}</p>
-        </div>
-        <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
-          <span class="text-[11px] uppercase text-slate-400 font-medium">Total do Sumário do PDF</span>
-          <p class="text-lg font-bold text-white mt-1">${formatBRL(pdfNet)}</p>
-          <p class="text-[11px] text-slate-400">Bruto: ${formatBRL(pdfGross)}</p>
-        </div>
-        <div class="bg-[#040d09] border ${isClose ? 'border-emerald-500/40' : 'border-amber-500/40'} rounded-xl p-3.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] uppercase text-slate-400 font-medium">Validação Cruzada</span>
-            ${!isClose ? `<button type="button" onclick="copyRfDebugLines()" class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">Copiar diagnóstico RF</button>` : ''}
+        const byClassMap = [
+          { label: 'Fundos de Investimento', sumKey: 'FUNDOS DE INVESTIMENTO' },
+          { label: 'Renda Fixa', sumKey: 'RENDA FIXA' },
+          { label: 'Renda Variável', sumKey: 'RENDA VARIAVEL' },
+          { label: 'Conta Corrente', sumKey: 'CONTA CORRENTE' }
+        ];
+        const classCheckHtml = byClassMap.map(m => {
+          const calcC = displayAssets.filter(a => a.assetClass === m.label).reduce((s, a) => s + (a.netValue || 0), 0);
+          const sumEntry = pendingInvImport.summary.byMarket && pendingInvImport.summary.byMarket[m.sumKey];
+          const sumC = sumEntry ? (sumEntry.net ?? sumEntry.gross ?? null) : null;
+          const diffC = sumC !== null ? calcC - sumC : null;
+          const okC = diffC !== null && Math.abs(diffC) < 1.0;
+          return `
+            <div class="flex items-center justify-between text-[11px] bg-[#081812] border ${okC ? 'border-[#122b20]' : (diffC !== null ? 'border-amber-500/40' : 'border-[#122b20]')} rounded-lg px-2.5 py-1.5">
+              <span class="text-slate-300 truncate">${m.label}</span>
+              <span class="font-medium shrink-0 ml-2 ${okC ? 'text-emerald-400' : (diffC !== null ? 'text-amber-300' : 'text-slate-300')}">
+                ${formatBRL(calcC)}${sumC !== null ? ` / ${formatBRL(sumC)} (${okC ? 'OK' : (diffC > 0 ? '+' : '') + formatBRL(diffC)})` : ''}
+              </span>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('inv-prev-validation').innerHTML = `
+          <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
+            <span class="text-[11px] uppercase text-slate-400 font-medium">Total Calculado (Ativos)</span>
+            <p class="text-lg font-bold text-emerald-400 mt-1">${formatBRL(calcNet)}</p>
+            <p class="text-[11px] text-slate-400">Bruto: ${formatBRL(calcGross)}</p>
           </div>
-          <p class="text-lg font-bold mt-1 ${isClose ? 'text-emerald-400' : 'text-amber-300'}">${isClose ? 'Conferido' : (diffNet > 0 ? '+' : '') + formatBRL(diffNet)}</p>
-          <p class="text-[11px] text-slate-400">${isClose ? 'Soma dos ativos bate com o Sumário' : 'Diferença entre ativos lidos e Sumário'}</p>
-        </div>
-        <div class="md:col-span-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">${classCheckHtml}</div>
-      `;
+          <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-3.5">
+            <span class="text-[11px] uppercase text-slate-400 font-medium">Total do Sumário do PDF</span>
+            <p class="text-lg font-bold text-white mt-1">${formatBRL(pdfNet)}</p>
+            <p class="text-[11px] text-slate-400">Bruto: ${formatBRL(pdfGross)}</p>
+          </div>
+          <div class="bg-[#040d09] border ${isClose ? 'border-emerald-500/40' : 'border-amber-500/40'} rounded-xl p-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] uppercase text-slate-400 font-medium">Validação Cruzada</span>
+              ${!isClose ? `<button type="button" onclick="copyRfDebugLines()" class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">Copiar diagnóstico RF</button>` : ''}
+            </div>
+            <p class="text-lg font-bold mt-1 ${isClose ? 'text-emerald-400' : 'text-amber-300'}">${isClose ? 'Conferido' : (diffNet > 0 ? '+' : '') + formatBRL(diffNet)}</p>
+            <p class="text-[11px] text-slate-400">${isClose ? 'Soma dos ativos bate com o Sumário' : 'Diferença entre ativos lidos e Sumário'}</p>
+          </div>
+          <div class="md:col-span-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">${classCheckHtml}</div>
+        `;
+      }
+
+      // Offshore Dividends box (Avenue)
+      const divBox = document.getElementById('inv-prev-dividends-box');
+      if (divBox) {
+        if (isUsd && pendingInvImport.dividends && (pendingInvImport.dividends.grossUsd > 0 || (pendingInvImport.dividends.items && pendingInvImport.dividends.items.length))) {
+          divBox.classList.remove('hidden');
+          const d = pendingInvImport.dividends;
+          document.getElementById('inv-prev-dividends-sum').textContent =
+            `Líquido: ${formatUSD(d.netUsd)} (${formatBRL(d.netUsd * fxRate)}) • Bruto: ${formatUSD(d.grossUsd)} • IR: -${formatUSD(d.taxUsd)}`;
+          document.getElementById('inv-prev-dividends-list').innerHTML = (d.items || []).map(item => `
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate">${item.date} — ${item.description}</span>
+              <span class="font-medium shrink-0 ${item.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${item.amount > 0 ? '+' : ''}${formatUSD(item.amount)}</span>
+            </div>
+          `).join('') || `<span class="text-slate-500">Resumo extraído da Página 1 do extrato.</span>`;
+        } else {
+          divBox.classList.add('hidden');
+        }
+      }
 
       // Flows box
       const flowsBox = document.getElementById('inv-prev-flows-box');
       if (pendingInvImport.detectedFlows && pendingInvImport.detectedFlows.length) {
         flowsBox.classList.remove('hidden');
+        const fmtFlow = v => isUsd ? formatUSD(v) : formatBRL(v);
         const fSum = pendingInvImport.detectedFlows.reduce((s, f) => s + f.amount, 0);
         const fSumEl = document.getElementById('inv-prev-flows-sum');
-        fSumEl.textContent = (fSum > 0 ? '+' : '') + formatBRL(fSum);
+        fSumEl.textContent = (fSum > 0 ? '+' : '') + fmtFlow(fSum);
         fSumEl.className = `text-xs font-semibold ${fSum >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
         document.getElementById('inv-prev-flows-list').innerHTML = pendingInvImport.detectedFlows.map(f => `
           <div class="flex items-center justify-between gap-2">
             <span class="truncate">${f.date} — ${f.description}</span>
-            <span class="font-medium shrink-0 ${f.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${f.amount > 0 ? '+' : ''}${formatBRL(f.amount)}</span>
+            <span class="font-medium shrink-0 ${f.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${f.amount > 0 ? '+' : ''}${fmtFlow(f.amount)}</span>
           </div>
         `).join('');
       } else {
         flowsBox.classList.add('hidden');
       }
 
-      document.getElementById('inv-prev-count').textContent = pendingInvImport.assets.length;
+      document.getElementById('inv-prev-count').textContent = displayAssets.length;
       const tbody = document.getElementById('inv-prev-tbody');
-      if (!pendingInvImport.assets.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500">Nenhum ativo extraído deste PDF. Verifique se é um Extrato Mensal BTG Pactual.</td></tr>`;
+      if (!displayAssets.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-500">Nenhum ativo extraído deste PDF. Verifique se é um extrato BTG Pactual ou Avenue Securities.</td></tr>`;
       } else {
-        tbody.innerHTML = pendingInvImport.assets.map((a, idx) => `
+        tbody.innerHTML = displayAssets.map((a, idx) => `
           <tr class="hover:bg-slate-800/30">
             <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">${a.assetClass}</span></td>
             <td class="py-2 px-3">
               <div class="text-slate-100 font-medium">${a.name}</div>
-              <div class="text-[10px] text-slate-400">${a.code}${a.rate ? ' • ' + a.rate : ''}</div>
+              <div class="text-[10px] text-slate-400">${a.code}${a.rate ? ' • ' + a.rate : ''}${isUsd ? ' • <span class="text-[#e6c975]">USD</span>' : ''}</div>
             </td>
             <td class="py-2 px-2 text-right text-slate-300 whitespace-nowrap">${formatQty(a.quantity)}</td>
-            <td class="py-2 px-2 text-right text-slate-300 whitespace-nowrap">${formatPrice(a.price)}</td>
-            <td class="py-2 px-2 text-right text-slate-200 whitespace-nowrap">${formatBRL(a.grossValue)}</td>
-            <td class="py-2 px-2 text-right text-slate-400 whitespace-nowrap">${formatBRL((a.ir || 0) + (a.iof || 0))}</td>
-            <td class="py-2 px-2 text-right font-semibold text-emerald-400 whitespace-nowrap">${formatBRL(a.netValue)}</td>
+            <td class="py-2 px-2 text-right text-slate-300 whitespace-nowrap">
+              ${isUsd ? `<div>${formatPrice(a.originalPrice, 'USD')}</div><div class="text-[10px] text-slate-500">${formatPrice(a.price, 'BRL')}</div>` : formatPrice(a.price, 'BRL')}
+            </td>
+            <td class="py-2 px-2 text-right text-slate-200 whitespace-nowrap">
+              ${isUsd ? `<div>${formatUSD(a.originalGrossValue)}</div><div class="text-[10px] text-slate-500">${formatBRL(a.grossValue)}</div>` : formatBRL(a.grossValue)}
+            </td>
+            <td class="py-2 px-2 text-right text-slate-400 whitespace-nowrap">${isUsd ? '—' : formatBRL((a.ir || 0) + (a.iof || 0))}</td>
+            <td class="py-2 px-2 text-right font-semibold text-emerald-400 whitespace-nowrap">
+              ${isUsd ? `<div>${formatUSD(a.originalNetValue)}</div><div class="text-[10px] text-slate-400 font-normal">${formatBRL(a.netValue)}</div>` : formatBRL(a.netValue)}
+            </td>
             <td class="py-2 px-2 text-right whitespace-nowrap ${a.monthReturnPct != null ? (a.monthReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500'}">${formatPctSigned(a.monthReturnPct)}</td>
             <td class="py-2 px-2 text-right">
               <button onclick="removePendingInvAsset(${idx})" title="Remover item" class="p-1 text-slate-500 hover:text-rose-400">
@@ -3486,6 +4082,8 @@
       const month = document.getElementById('inv-prev-month').value;
       const broker = document.getElementById('inv-prev-broker').value || 'BTG';
       const netFlow = parseFloat(document.getElementById('inv-prev-netflow').value) || 0;
+      const isUsd = pendingInvImport.currency === 'USD';
+      const fxRate = isUsd ? (parseFloat(document.getElementById('inv-prev-fxrate').value) || pendingInvImport.fxRate || 5.80) : 1;
 
       if (!month) {
         showToast('Selecione o mês de referência.', 'warning');
@@ -3496,13 +4094,33 @@
         return;
       }
 
-      const calcGross = pendingInvImport.assets.reduce((s, a) => s + (a.grossValue || 0), 0);
-      const calcNet = pendingInvImport.assets.reduce((s, a) => s + (a.netValue || 0), 0);
-      const taggedAssets = pendingInvImport.assets.map(a => ({
+      const convertedAssets = isUsd ? applyFxRateToAssets(pendingInvImport.assets, fxRate) : pendingInvImport.assets;
+      const prefix = broker.toUpperCase();
+      const taggedAssets = convertedAssets.map(a => ({
         ...a,
         broker,
-        id: a.id.startsWith(`${broker}::`) ? a.id : `${broker}::${a.id.split('::').slice(1).join('::')}`
+        id: a.id.startsWith(`${prefix}::`) ? a.id : `${prefix}::${a.id.split('::').slice(1).join('::')}`
       }));
+
+      const calcGrossBrl = taggedAssets.reduce((s, a) => s + (a.grossValue || 0), 0);
+      const calcNetBrl = taggedAssets.reduce((s, a) => s + (a.netValue || 0), 0);
+      const origGross = isUsd ? taggedAssets.reduce((s, a) => s + (a.originalGrossValue || 0), 0) : calcGrossBrl;
+      const origNet = isUsd ? taggedAssets.reduce((s, a) => s + (a.originalNetValue || 0), 0) : calcNetBrl;
+
+      const summaryObj = isUsd ? {
+        grossTotal: Number(((pendingInvImport.summary.originalGrossTotal ?? origGross) * fxRate).toFixed(2)),
+        netTotal: Number(((pendingInvImport.summary.originalNetTotal ?? origNet) * fxRate).toFixed(2)),
+        prevGrossTotal: pendingInvImport.summary.originalPrevNetTotal != null ? Number((pendingInvImport.summary.originalPrevNetTotal * fxRate).toFixed(2)) : null,
+        prevNetTotal: pendingInvImport.summary.originalPrevNetTotal != null ? Number((pendingInvImport.summary.originalPrevNetTotal * fxRate).toFixed(2)) : null,
+        originalGrossTotal: pendingInvImport.summary.originalGrossTotal ?? origGross,
+        originalNetTotal: pendingInvImport.summary.originalNetTotal ?? origNet,
+        originalPrevNetTotal: pendingInvImport.summary.originalPrevNetTotal ?? null
+      } : {
+        grossTotal: pendingInvImport.summary.grossTotal ?? calcGrossBrl,
+        netTotal: pendingInvImport.summary.netTotal ?? calcNetBrl,
+        prevGrossTotal: pendingInvImport.summary.prevGrossTotal ?? null,
+        prevNetTotal: pendingInvImport.summary.prevNetTotal ?? null
+      };
 
       if (!invState.snapshots[month]) {
         invState.snapshots[month] = { month, brokers: {} };
@@ -3510,13 +4128,11 @@
       invState.snapshots[month].brokers[broker] = {
         importedAt: new Date().toISOString(),
         fileName: pendingInvImport.fileName,
-        summary: {
-          grossTotal: pendingInvImport.summary.grossTotal ?? calcGross,
-          netTotal: pendingInvImport.summary.netTotal ?? calcNet,
-          prevGrossTotal: pendingInvImport.summary.prevGrossTotal ?? null,
-          prevNetTotal: pendingInvImport.summary.prevNetTotal ?? null
-        },
-        netFlow,
+        currency: isUsd ? 'USD' : 'BRL',
+        fxRate,
+        summary: summaryObj,
+        netFlow, // in broker's native currency (BRL for BTG, USD for Avenue)
+        dividends: isUsd ? (pendingInvImport.dividends || null) : null,
         assets: taggedAssets
       };
 
@@ -3529,7 +4145,22 @@
       if (currentTab !== 'investments') switchTab('investments');
     }
 
-    // --- Portfolio Analytics & Modified Dietz Calculations ---
+    // --- Portfolio Analytics & Modified Dietz Calculations (BRL Consolidated + Pure USD Mode) ---
+    function getActiveInvCurrency(brokerFilter = 'ALL') {
+      return (brokerFilter === 'Avenue' && invDisplayCurrency === 'USD') ? 'USD' : 'BRL';
+    }
+
+    function setInvDisplayCurrency(curr) {
+      invDisplayCurrency = curr === 'USD' ? 'USD' : 'BRL';
+      const btnBrl = document.getElementById('inv-curr-brl');
+      const btnUsd = document.getElementById('inv-curr-usd');
+      if (btnBrl && btnUsd) {
+        btnBrl.className = `px-3 py-1.5 rounded-lg font-medium transition ${invDisplayCurrency === 'BRL' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`;
+        btnUsd.className = `px-3 py-1.5 rounded-lg font-medium transition ${invDisplayCurrency === 'USD' ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'}`;
+      }
+      renderInvestmentsDashboard();
+    }
+
     function getSortedInvMonths(brokerFilter = 'ALL') {
       return Object.keys(invState.snapshots || {})
         .filter(m => {
@@ -3541,9 +4172,10 @@
         .sort();
     }
 
-    function getBrokerDataForMonth(month, brokerFilter = 'ALL') {
+    function getBrokerDataForMonth(month, brokerFilter = 'ALL', currencyMode = null) {
+      const curr = currencyMode || getActiveInvCurrency(brokerFilter);
       const snap = invState.snapshots[month];
-      if (!snap || !snap.brokers) return { assets: [], grossTotal: 0, netTotal: 0, prevNetTotal: null, netFlow: 0, brokerKeys: [] };
+      if (!snap || !snap.brokers) return { assets: [], grossTotal: 0, netTotal: 0, prevNetTotal: null, netFlow: 0, brokerKeys: [], currency: curr, dividendsUsd: null, fxRate: null };
       const brokerKeys = brokerFilter === 'ALL'
         ? Object.keys(snap.brokers)
         : (snap.brokers[brokerFilter] ? [brokerFilter] : []);
@@ -3554,18 +4186,50 @@
       let prevNetTotal = 0;
       let hasPrevSummary = brokerKeys.length > 0;
       let netFlow = 0;
+      let dividendsUsd = null;
+      let avenueFxRate = null;
 
       for (const bk of brokerKeys) {
         const bd = snap.brokers[bk];
         if (!bd) continue;
+        const isUsdBroker = bd.currency === 'USD';
+        const fx = isUsdBroker ? (Number(bd.fxRate) || 5.80) : 1;
+        if (isUsdBroker) avenueFxRate = fx;
+        if (bd.dividends && (bd.dividends.grossUsd > 0 || bd.dividends.netUsd !== 0)) {
+          dividendsUsd = bd.dividends;
+        }
+
         const bAssets = Array.isArray(bd.assets) ? bd.assets : [];
-        assets.push(...bAssets);
-        const sumGross = bAssets.reduce((s, a) => s + (a.grossValue || 0), 0);
-        const sumNet = bAssets.reduce((s, a) => s + (a.netValue || 0), 0);
-        grossTotal += sumGross;
-        netTotal += sumNet;
-        netFlow += Number(bd.netFlow) || 0;
-        if (bd.summary && bd.summary.prevNetTotal != null) {
+        for (const a of bAssets) {
+          if (curr === 'USD' && a.originalCurrency === 'USD') {
+            const projected = {
+              ...a,
+              price: Number(a.originalPrice) || 0,
+              grossValue: Number(a.originalGrossValue) || 0,
+              netValue: Number(a.originalNetValue) || 0,
+              prevNetValue: a.originalPrevValue != null ? Number(a.originalPrevValue) : null,
+              manualFlow: Number(a.manualFlow) || 0
+            };
+            assets.push(projected);
+            grossTotal += projected.grossValue;
+            netTotal += projected.netValue;
+          } else {
+            assets.push(a);
+            grossTotal += (a.grossValue || 0);
+            netTotal += (a.netValue || 0);
+          }
+        }
+
+        const rawFlow = Number(bd.netFlow) || 0;
+        netFlow += (curr === 'USD' && isUsdBroker) ? rawFlow : (isUsdBroker ? rawFlow * fx : rawFlow);
+
+        if (curr === 'USD' && isUsdBroker) {
+          if (bd.summary && bd.summary.originalPrevNetTotal != null) {
+            prevNetTotal += Number(bd.summary.originalPrevNetTotal) || 0;
+          } else {
+            hasPrevSummary = false;
+          }
+        } else if (bd.summary && bd.summary.prevNetTotal != null) {
           prevNetTotal += Number(bd.summary.prevNetTotal) || 0;
         } else {
           hasPrevSummary = false;
@@ -3578,18 +4242,22 @@
         netTotal,
         prevNetTotal: hasPrevSummary ? prevNetTotal : null,
         netFlow,
-        brokerKeys
+        brokerKeys,
+        currency: curr,
+        dividendsUsd,
+        fxRate: avenueFxRate
       };
     }
 
     function computePortfolioSeries(brokerFilter = 'ALL') {
+      const curr = getActiveInvCurrency(brokerFilter);
       const months = getSortedInvMonths(brokerFilter);
       const series = [];
       let cumFactor = 1;
 
       for (let i = 0; i < months.length; i++) {
         const m = months[i];
-        const cur = getBrokerDataForMonth(m, brokerFilter);
+        const cur = getBrokerDataForMonth(m, brokerFilter, curr);
         const prev = i > 0 ? series[i - 1] : null;
         const vEnd = cur.netTotal;
         const vStart = prev ? prev.netTotal : cur.prevNetTotal;
@@ -3618,6 +4286,7 @@
 
         series.push({
           month: m,
+          currency: curr,
           grossTotal: cur.grossTotal,
           netTotal: vEnd,
           prevNetTotal: vStart,
@@ -3627,6 +4296,8 @@
           monthGainBrl,
           monthReturnPct: monthReturn !== null ? monthReturn * 100 : null,
           cumReturnPct: (cumFactor - 1) * 100,
+          dividendsUsd: cur.dividendsUsd,
+          fxRate: cur.fxRate,
           byClass,
           assets: cur.assets
         });
@@ -3635,6 +4306,7 @@
     }
 
     function computeAssetAnalytics(asset, targetMonth, brokerFilter = 'ALL') {
+      const curr = getActiveInvCurrency(brokerFilter);
       const months = getSortedInvMonths(brokerFilter).filter(m => m <= targetMonth);
       let prevNet = null;
       let cumFactor = 1;
@@ -3646,7 +4318,7 @@
 
       for (let i = 0; i < months.length; i++) {
         const m = months[i];
-        const curData = getBrokerDataForMonth(m, brokerFilter);
+        const curData = getBrokerDataForMonth(m, brokerFilter, curr);
         const a = curData.assets.find(x => x.id === asset.id);
         if (!a) continue;
 
@@ -3657,7 +4329,10 @@
 
         let rPct = null;
         let gBrl = null;
-        if (a.monthReturnPct != null && aFlow === 0) {
+        // For USD assets viewed in BRL, compute actual BRL return (including FX) when prevNet is available;
+        // in USD mode or when no prevNet, use PDF's native monthReturnPct
+        const useNativePct = a.monthReturnPct != null && aFlow === 0 && (a.originalCurrency !== 'USD' || curr === 'USD' || basePrev === null);
+        if (useNativePct) {
           rPct = Number(a.monthReturnPct);
         }
         if (basePrev !== null && basePrev > 0) {
@@ -3667,7 +4342,9 @@
             rPct = denom > 0 ? (gBrl / denom) * 100 : 0;
           }
         } else if (a.nominalVariation != null && aFlow === 0) {
-          gBrl = Number(a.nominalVariation);
+          gBrl = (a.originalCurrency === 'USD' && curr === 'BRL' && curData.fxRate)
+            ? Number(a.nominalVariation) * curData.fxRate
+            : Number(a.nominalVariation);
         }
 
         if (rPct !== null) {
@@ -3685,7 +4362,7 @@
       const prevMonthList = months.slice(0, -1);
       let directPrevNet = asset.prevNetValue != null ? Number(asset.prevNetValue) : null;
       if (prevMonthList.length) {
-        const prevSnap = getBrokerDataForMonth(prevMonthList[prevMonthList.length - 1], brokerFilter);
+        const prevSnap = getBrokerDataForMonth(prevMonthList[prevMonthList.length - 1], brokerFilter, curr);
         const prevAsset = prevSnap.assets.find(x => x.id === asset.id);
         if (prevAsset) directPrevNet = prevAsset.netValue;
       }
@@ -3723,6 +4400,11 @@
 
     function renderInvestmentsDashboard() {
       const broker = document.getElementById('inv-broker-select').value || 'ALL';
+      const currToggle = document.getElementById('inv-currency-toggle');
+      if (currToggle) currToggle.classList.toggle('hidden', broker !== 'Avenue');
+      const curr = getActiveInvCurrency(broker);
+      const fmtM = v => formatInvMoney(v, curr);
+
       const allMonthsGlobal = getSortedInvMonths('ALL');
       const hasAnyGlobal = allMonthsGlobal.length > 0;
 
@@ -3732,9 +4414,11 @@
 
       const sel = document.getElementById('inv-month-select');
       const series = computePortfolioSeries(broker);
+      const offshoreStrip = document.getElementById('inv-offshore-strip');
+
       if (!series.length) {
-        // Selected broker (e.g. Avenue/Clear) has no data yet
-        document.getElementById('inv-kpi-net').textContent = formatBRL(0);
+        if (offshoreStrip) offshoreStrip.classList.add('hidden');
+        document.getElementById('inv-kpi-net').textContent = fmtM(0);
         document.getElementById('inv-kpi-gross').textContent = `Sem dados para ${broker}`;
         document.getElementById('inv-kpi-var-brl').textContent = '—';
         document.getElementById('inv-kpi-var-sub').textContent = 'Importe um extrato desta corretora';
@@ -3753,27 +4437,54 @@
       const selectedMonth = sel.value || series[series.length - 1].month;
       const point = series.find(s => s.month === selectedMonth) || series[series.length - 1];
 
+      // Offshore FX & Dividends Strip (when Avenue is present in this month)
+      if (offshoreStrip) {
+        if (point.fxRate || point.dividendsUsd) {
+          offshoreStrip.classList.remove('hidden');
+          const d = point.dividendsUsd;
+          const fx = point.fxRate || 5.80;
+          offshoreStrip.innerHTML = `
+            <div class="flex flex-wrap items-center gap-2 text-slate-300">
+              <span class="px-2 py-0.5 rounded bg-[#c9a84c]/15 text-[#e6c975] font-semibold text-[10px] uppercase">Offshore USD</span>
+              <span>Cotação USD/BRL de referência (${formatMonthLabel(point.month)}): <strong class="text-white">R$ ${fx.toFixed(4)}</strong></span>
+              ${curr === 'USD' ? `<span class="text-emerald-300 font-medium">• Exibindo rentabilidade pura em dólar (USD)</span>` : ''}
+            </div>
+            ${d ? `
+              <div class="flex flex-wrap items-center gap-2 text-slate-300">
+                <span>Dividendos líquidos no mês:</span>
+                <strong class="text-emerald-400">${formatUSD(d.netUsd)}</strong>
+                <span class="text-slate-400">(${formatBRL(d.netUsd * fx)} • Bruto ${formatUSD(d.grossUsd)} − IR ${formatUSD(d.taxUsd)})</span>
+              </div>
+            ` : ''}
+          `;
+        } else {
+          offshoreStrip.classList.add('hidden');
+        }
+      }
+
       // 4 KPI Cards
       const taxesProvisioned = Math.max(0, point.grossTotal - point.netTotal);
-      document.getElementById('inv-kpi-net').textContent = formatBRL(point.netTotal);
-      document.getElementById('inv-kpi-gross').textContent = `Bruto: ${formatBRL(point.grossTotal)} • IR/IOF: ${formatBRL(taxesProvisioned)}`;
+      document.getElementById('inv-kpi-net').textContent = fmtM(point.netTotal);
+      document.getElementById('inv-kpi-gross').textContent = curr === 'USD'
+        ? `Avenue Securities • Cotação R$ ${(point.fxRate || 5.80).toFixed(4)}`
+        : `Bruto: ${formatBRL(point.grossTotal)} • IR/IOF: ${formatBRL(taxesProvisioned)}`;
 
       const varEl = document.getElementById('inv-kpi-var-brl');
       if (point.variationBrl !== null) {
-        varEl.textContent = (point.variationBrl > 0 ? '+' : '') + formatBRL(point.variationBrl);
+        varEl.textContent = (point.variationBrl > 0 ? '+' : '') + fmtM(point.variationBrl);
         varEl.className = `text-2xl font-bold ${point.variationBrl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-        document.getElementById('inv-kpi-var-sub').textContent = `${formatPctSigned(point.variationPct)} • Fluxo: ${(point.netFlow > 0 ? '+' : '') + formatBRL(point.netFlow)}`;
+        document.getElementById('inv-kpi-var-sub').textContent = `${formatPctSigned(point.variationPct)} • Fluxo: ${(point.netFlow > 0 ? '+' : '') + fmtM(point.netFlow)}`;
       } else {
         varEl.textContent = '—';
         varEl.className = 'text-2xl font-bold text-slate-300';
-        document.getElementById('inv-kpi-var-sub').textContent = `1º mês • Fluxo: ${(point.netFlow > 0 ? '+' : '') + formatBRL(point.netFlow)}`;
+        document.getElementById('inv-kpi-var-sub').textContent = `1º mês • Fluxo: ${(point.netFlow > 0 ? '+' : '') + fmtM(point.netFlow)}`;
       }
 
       const retMEl = document.getElementById('inv-kpi-ret-month');
       if (point.monthReturnPct !== null) {
         retMEl.textContent = formatPctSigned(point.monthReturnPct);
         retMEl.className = `text-2xl font-bold ${point.monthReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-        document.getElementById('inv-kpi-ret-month-sub').textContent = `Ganho líquido: ${(point.monthGainBrl > 0 ? '+' : '') + formatBRL(point.monthGainBrl)}`;
+        document.getElementById('inv-kpi-ret-month-sub').textContent = `Ganho líquido: ${(point.monthGainBrl > 0 ? '+' : '') + fmtM(point.monthGainBrl)}`;
       } else {
         retMEl.textContent = '—';
         retMEl.className = 'text-2xl font-bold text-slate-300';
@@ -3787,23 +4498,26 @@
       document.getElementById('inv-months-badge').textContent = `${series.length} ${series.length === 1 ? 'mês' : 'meses'}`;
 
       // Charts & Monthly History
-      renderInvEvolutionChart(series);
-      renderInvAllocationChart(point);
-      renderInvMonthlyHistory(series, selectedMonth);
+      renderInvEvolutionChart(series, curr);
+      renderInvAllocationChart(point, curr);
+      renderInvMonthlyHistory(series, selectedMonth, curr);
 
       // Class Returns Table (Mês, 12M, ITD), Assets Table & Snapshots
-      renderInvClassReturnsTable(series, selectedMonth, broker);
+      renderInvClassReturnsTable(series, selectedMonth, broker, curr);
       renderInvAssetsTable();
       renderInvSnapshotsList();
       lucide.createIcons();
     }
 
-    function renderInvEvolutionChart(series) {
+    function renderInvEvolutionChart(series, curr = 'BRL') {
       if (invCharts.evolution) invCharts.evolution.destroy();
       const ctx = document.getElementById('inv-chart-evolution');
       const labels = series.map(s => formatMonthLabel(s.month));
+      const fmtM = v => formatInvMoney(v, curr);
+      const sym = curr === 'USD' ? 'US$ ' : 'R$ ';
 
-      const datasets = INV_CLASS_ORDER.map(cls => ({
+      const activeClasses = INV_CLASS_ORDER.filter(cls => series.some(s => (s.byClass[cls] || 0) > 0));
+      const datasets = activeClasses.map(cls => ({
         type: 'bar',
         label: cls,
         data: series.map(s => Number((s.byClass[cls] || 0).toFixed(2))),
@@ -3840,8 +4554,8 @@
           meta.data.forEach((pt, idx) => {
             const val = series[idx] ? series[idx].netTotal : 0;
             const txt = series.length <= 6
-              ? formatBRL(val)
-              : ('R$ ' + (val / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'k');
+              ? fmtM(val)
+              : (sym + (val / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'k');
             c.fillText(txt, pt.x, pt.y - 10);
           });
           c.restore();
@@ -3859,7 +4573,7 @@
           layout: { padding: { top: 22 } },
           plugins: {
             legend: { labels: { color: '#8ea89a', font: { size: 11 }, boxWidth: 10 } },
-            tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${formatBRL(c.raw)}` } }
+            tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fmtM(c.raw)}` } }
           },
           scales: {
             x: { stacked: true, grid: { display: false }, ticks: { color: '#8ea89a' } },
@@ -3867,7 +4581,7 @@
               stacked: true,
               suggestedMax: maxNet * 1.15,
               grid: { color: 'rgba(142, 168, 154, 0.08)' },
-              ticks: { color: '#8ea89a', callback: v => 'R$ ' + (v / 1000).toFixed(0) + 'k' }
+              ticks: { color: '#8ea89a', callback: v => sym + (v / 1000).toFixed(0) + 'k' }
             }
           }
         }
@@ -3878,7 +4592,7 @@
       if (stripEl) {
         stripEl.innerHTML = series.slice(-8).map(s => {
           const varTxt = s.variationBrl !== null
-            ? `${s.variationBrl > 0 ? '+' : ''}${formatBRL(s.variationBrl)}`
+            ? `${s.variationBrl > 0 ? '+' : ''}${fmtM(s.variationBrl)}`
             : 'Base inicial';
           const varCls = s.variationBrl !== null
             ? (s.variationBrl >= 0 ? 'text-emerald-400' : 'text-rose-400')
@@ -3886,7 +4600,7 @@
           return `
             <div class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2">
               <div class="text-[10px] font-medium uppercase tracking-wide text-slate-400">${formatMonthLabel(s.month)}</div>
-              <div class="text-xs font-bold text-white mt-0.5">${formatBRL(s.netTotal)}</div>
+              <div class="text-xs font-bold text-white mt-0.5">${fmtM(s.netTotal)}</div>
               <div class="text-[10px] ${varCls} mt-0.5">${varTxt}</div>
             </div>
           `;
@@ -3894,11 +4608,11 @@
       }
     }
 
-    function computeClassMonthlyReturn(cls, month, prevMonth, brokerFilter) {
-      const curData = getBrokerDataForMonth(month, brokerFilter);
+    function computeClassMonthlyReturn(cls, month, prevMonth, brokerFilter, curr = 'BRL') {
+      const curData = getBrokerDataForMonth(month, brokerFilter, curr);
       const curAssets = curData.assets.filter(a => (a.assetClass || 'Renda Fixa') === cls);
       const curTotal = curAssets.reduce((s, a) => s + (a.netValue || 0), 0);
-      const prevData = prevMonth ? getBrokerDataForMonth(prevMonth, brokerFilter) : null;
+      const prevData = prevMonth ? getBrokerDataForMonth(prevMonth, brokerFilter, curr) : null;
       const prevAssets = prevData ? prevData.assets.filter(a => (a.assetClass || 'Renda Fixa') === cls) : [];
       const prevTotal = prevAssets.reduce((s, a) => s + (a.netValue || 0), 0);
 
@@ -3914,7 +4628,8 @@
 
         let rPct = null;
         let gain = null;
-        if (a.monthReturnPct != null && aFlow === 0) {
+        const useNativePct = a.monthReturnPct != null && aFlow === 0 && (a.originalCurrency !== 'USD' || curr === 'USD' || basePrev === null);
+        if (useNativePct) {
           rPct = Number(a.monthReturnPct);
         }
         if (basePrev !== null && basePrev > 0) {
@@ -3924,7 +4639,9 @@
             rPct = denom > 0 ? (gain / denom) * 100 : 0;
           }
         } else if (a.nominalVariation != null && aFlow === 0) {
-          gain = Number(a.nominalVariation);
+          gain = (a.originalCurrency === 'USD' && curr === 'BRL' && curData.fxRate)
+            ? Number(a.nominalVariation) * curData.fxRate
+            : Number(a.nominalVariation);
         }
 
         if (gain !== null) {
@@ -3948,7 +4665,6 @@
         };
       }
 
-      // Fallback: class-level comparison against previous month
       if (prevTotal > 0 && curTotal > 0) {
         const classFlow = curAssets.reduce((s, a) => s + (Number(a.manualFlow) || 0), 0);
         const gain = curTotal - prevTotal - classFlow;
@@ -3963,10 +4679,11 @@
       return { returnPct: null, gainBrl: hasAssetGain ? totalGainBrl : null, netTotal: curTotal };
     }
 
-    function renderInvClassReturnsTable(series, selectedMonth, brokerFilter) {
+    function renderInvClassReturnsTable(series, selectedMonth, brokerFilter, curr = 'BRL') {
       const tbody = document.getElementById('inv-class-returns-tbody');
       const periodEl = document.getElementById('inv-class-ret-period');
       if (!tbody) return;
+      const fmtM = v => formatInvMoney(v, curr);
 
       const idxSel = series.findIndex(s => s.month === selectedMonth);
       const upto = idxSel >= 0 ? series.slice(0, idxSel + 1) : series;
@@ -3975,7 +4692,7 @@
       const totalNet = curPoint ? curPoint.netTotal : 0;
 
       if (periodEl && curPoint) {
-        periodEl.textContent = `Ref: ${formatMonthLabel(curPoint.month)} • Janela ITD: ${upto.length} ${upto.length === 1 ? 'mês' : 'meses'}`;
+        periodEl.textContent = `Ref: ${formatMonthLabel(curPoint.month)} • Janela ITD: ${upto.length} ${upto.length === 1 ? 'mês' : 'meses'} • ${curr}`;
       }
 
       const chainReturns = (list) => {
@@ -3990,10 +4707,13 @@
         return count > 0 ? { pct: (factor - 1) * 100, count } : { pct: null, count: 0 };
       };
 
-      const investmentClasses = INV_CLASS_ORDER.filter(cls => cls !== 'Conta Corrente');
+      const investmentClasses = INV_CLASS_ORDER.filter(cls =>
+        cls !== 'Conta Corrente' &&
+        upto.some(s => (s.byClass[cls] || 0) > 0)
+      );
       const rowsHtml = investmentClasses.map(cls => {
         const monthlyResults = upto.map((s, idx) =>
-          computeClassMonthlyReturn(cls, s.month, idx > 0 ? upto[idx - 1].month : null, brokerFilter)
+          computeClassMonthlyReturn(cls, s.month, idx > 0 ? upto[idx - 1].month : null, brokerFilter, curr)
         );
         const curRes = monthlyResults[monthlyResults.length - 1] || { returnPct: null, gainBrl: null, netTotal: 0 };
         const pctCart = totalNet > 0 ? (curRes.netTotal / totalNet) * 100 : 0;
@@ -4007,7 +4727,7 @@
           return `<div class="font-semibold ${c}">${formatPctSigned(val)}</div>${subText ? `<div class="text-[10px] text-slate-400">${subText}</div>` : ''}`;
         };
 
-        const monthSub = curRes.gainBrl !== null ? `${curRes.gainBrl > 0 ? '+' : ''}${formatBRL(curRes.gainBrl)}` : '';
+        const monthSub = curRes.gainBrl !== null ? `${curRes.gainBrl > 0 ? '+' : ''}${fmtM(curRes.gainBrl)}` : '';
         const w12Sub = ret12.count > 0 && ret12.count < 12 ? `${ret12.count}m` : '';
         const itdSub = retItd.count > 0 ? `${retItd.count}m` : '';
 
@@ -4019,7 +4739,7 @@
                 <span class="font-medium text-slate-100">${cls}</span>
               </div>
             </td>
-            <td class="py-3 px-3 text-right font-semibold text-white whitespace-nowrap">${formatBRL(curRes.netTotal)}</td>
+            <td class="py-3 px-3 text-right font-semibold text-white whitespace-nowrap">${fmtM(curRes.netTotal)}</td>
             <td class="py-3 px-3 text-right text-slate-300 whitespace-nowrap">${pctCart.toFixed(1)}%</td>
             <td class="py-3 px-3 text-right whitespace-nowrap">${fmtCell(curRes.returnPct, monthSub)}</td>
             <td class="py-3 px-3 text-right whitespace-nowrap">${fmtCell(ret12.pct, w12Sub)}</td>
@@ -4037,13 +4757,13 @@
         return `<div class="font-bold ${c}">${formatPctSigned(val)}</div>${subText ? `<div class="text-[10px] text-slate-400">${subText}</div>` : ''}`;
       };
       const curGainSub = curPoint && curPoint.monthGainBrl !== null
-        ? `${curPoint.monthGainBrl > 0 ? '+' : ''}${formatBRL(curPoint.monthGainBrl)}`
+        ? `${curPoint.monthGainBrl > 0 ? '+' : ''}${fmtM(curPoint.monthGainBrl)}`
         : '';
 
       const totalRowHtml = `
         <tr class="bg-[#040d09]/90 border-t-2 border-emerald-600/40">
           <td class="py-3 px-3 font-bold text-white whitespace-nowrap">Total da Carteira</td>
-          <td class="py-3 px-3 text-right font-bold text-white whitespace-nowrap">${formatBRL(totalNet)}</td>
+          <td class="py-3 px-3 text-right font-bold text-white whitespace-nowrap">${fmtM(totalNet)}</td>
           <td class="py-3 px-3 text-right font-bold text-slate-200 whitespace-nowrap">100,0%</td>
           <td class="py-3 px-3 text-right whitespace-nowrap">${fmtTotal(curPoint ? curPoint.monthReturnPct : null, curGainSub)}</td>
           <td class="py-3 px-3 text-right whitespace-nowrap">${fmtTotal(port12.pct, port12.count > 0 && port12.count < 12 ? `${port12.count}m` : '')}</td>
@@ -4054,9 +4774,10 @@
       tbody.innerHTML = rowsHtml + totalRowHtml;
     }
 
-    function renderInvAllocationChart(point) {
+    function renderInvAllocationChart(point, curr = 'BRL') {
       if (invCharts.allocation) invCharts.allocation.destroy();
       const ctx = document.getElementById('inv-chart-allocation');
+      const fmtM = v => formatInvMoney(v, curr);
       const groups = {};
       point.assets.forEach(a => {
         const key = invAllocMode === 'class' ? (a.assetClass || 'Renda Fixa') : (a.broker || 'BTG');
@@ -4082,7 +4803,7 @@
           cutout: '70%',
           plugins: {
             legend: { display: false },
-            tooltip: { callbacks: { label: c => entries.length ? ` ${c.label}: ${formatBRL(c.raw)}` : ' Sem dados' } }
+            tooltip: { callbacks: { label: c => entries.length ? ` ${c.label}: ${fmtM(c.raw)}` : ' Sem dados' } }
           }
         }
       });
@@ -4099,7 +4820,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <span class="text-slate-400">${pct.toFixed(1)}%</span>
-              <span class="text-white font-semibold">${formatBRL(val)}</span>
+              <span class="text-white font-semibold">${fmtM(val)}</span>
             </div>
           </div>
         `;
@@ -4114,13 +4835,14 @@
       }
     }
 
-    function renderInvMonthlyHistory(series, selectedMonth) {
+    function renderInvMonthlyHistory(series, selectedMonth, curr = 'BRL') {
       const tbody = document.getElementById('inv-monthly-history-tbody');
       if (!tbody) return;
       if (!series.length) {
         tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">Nenhum mês importado ainda.</td></tr>`;
         return;
       }
+      const fmtM = v => formatInvMoney(v, curr);
 
       const monthFullNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
       const fmtFullMonth = (ym) => {
@@ -4134,7 +4856,7 @@
         const gainCls = s.monthGainBrl !== null ? (s.monthGainBrl >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500';
         const retCls = s.monthReturnPct !== null ? (s.monthReturnPct >= 0 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300') : 'bg-slate-800 text-slate-400';
         const cumCls = s.cumReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400';
-        const flowTxt = s.netFlow !== 0 ? `${s.netFlow > 0 ? '+' : ''}${formatBRL(s.netFlow)}` : formatBRL(0);
+        const flowTxt = s.netFlow !== 0 ? `${s.netFlow > 0 ? '+' : ''}${fmtM(s.netFlow)}` : fmtM(0);
 
         return `
           <tr onclick="selectInvMonth('${s.month}')" class="cursor-pointer transition ${isSelected ? 'bg-emerald-600/15 hover:bg-emerald-600/20' : 'hover:bg-slate-800/30'}">
@@ -4145,18 +4867,18 @@
               </div>
             </td>
             <td class="py-3 px-3 text-right whitespace-nowrap">
-              <div class="font-semibold text-white">${formatBRL(s.netTotal)}</div>
-              <div class="text-[10px] text-slate-400">Bruto: ${formatBRL(s.grossTotal)}</div>
+              <div class="font-semibold text-white">${fmtM(s.netTotal)}</div>
+              <div class="text-[10px] text-slate-400">Bruto: ${fmtM(s.grossTotal)}</div>
             </td>
             <td class="py-3 px-3 text-right whitespace-nowrap">
               ${s.variationBrl !== null ? `
-                <div class="font-semibold ${varCls}">${s.variationBrl > 0 ? '+' : ''}${formatBRL(s.variationBrl)}</div>
+                <div class="font-semibold ${varCls}">${s.variationBrl > 0 ? '+' : ''}${fmtM(s.variationBrl)}</div>
                 <div class="text-[10px] text-slate-400">${formatPctSigned(s.variationPct)}</div>
               ` : `<span class="text-slate-500">—</span>`}
             </td>
             <td class="py-3 px-3 text-right whitespace-nowrap ${s.netFlow > 0 ? 'text-emerald-400' : (s.netFlow < 0 ? 'text-rose-400' : 'text-slate-400')}">${flowTxt}</td>
             <td class="py-3 px-3 text-right font-semibold whitespace-nowrap ${gainCls}">
-              ${s.monthGainBrl !== null ? `${s.monthGainBrl > 0 ? '+' : ''}${formatBRL(s.monthGainBrl)}` : '—'}
+              ${s.monthGainBrl !== null ? `${s.monthGainBrl > 0 ? '+' : ''}${fmtM(s.monthGainBrl)}` : '—'}
             </td>
             <td class="py-3 px-3 text-right whitespace-nowrap">
               <span class="inline-block px-2 py-0.5 rounded-md font-semibold ${retCls}">${formatPctSigned(s.monthReturnPct)}</span>
@@ -4166,7 +4888,6 @@
         `;
       }).join('');
 
-      // Summary Row across entire period
       const first = series[0];
       const last = series[series.length - 1];
       const baseStart = first.prevNetTotal !== null && first.prevNetTotal > 0 ? first.prevNetTotal : first.netTotal;
@@ -4178,13 +4899,13 @@
       const totalRowHtml = `
         <tr class="bg-[#040d09]/90 border-t-2 border-emerald-600/40">
           <td class="py-3 px-3 font-bold text-white whitespace-nowrap">Acumulado (${series.length} ${series.length === 1 ? 'mês' : 'meses'})</td>
-          <td class="py-3 px-3 text-right font-bold text-white whitespace-nowrap">${formatBRL(last.netTotal)}</td>
+          <td class="py-3 px-3 text-right font-bold text-white whitespace-nowrap">${fmtM(last.netTotal)}</td>
           <td class="py-3 px-3 text-right whitespace-nowrap">
-            <div class="font-bold ${totalVarBrl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${totalVarBrl > 0 ? '+' : ''}${formatBRL(totalVarBrl)}</div>
+            <div class="font-bold ${totalVarBrl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${totalVarBrl > 0 ? '+' : ''}${fmtM(totalVarBrl)}</div>
             <div class="text-[10px] text-slate-400">${formatPctSigned(totalVarPct)}</div>
           </td>
-          <td class="py-3 px-3 text-right font-semibold whitespace-nowrap ${totalFlow > 0 ? 'text-emerald-400' : (totalFlow < 0 ? 'text-rose-400' : 'text-slate-400')}">${totalFlow > 0 ? '+' : ''}${formatBRL(totalFlow)}</td>
-          <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${totalGain >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${totalGain > 0 ? '+' : ''}${formatBRL(totalGain)}</td>
+          <td class="py-3 px-3 text-right font-semibold whitespace-nowrap ${totalFlow > 0 ? 'text-emerald-400' : (totalFlow < 0 ? 'text-rose-400' : 'text-slate-400')}">${totalFlow > 0 ? '+' : ''}${fmtM(totalFlow)}</td>
+          <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${totalGain >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${totalGain > 0 ? '+' : ''}${fmtM(totalGain)}</td>
           <td class="py-3 px-3 text-right text-slate-500 whitespace-nowrap">—</td>
           <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${last.cumReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${formatPctSigned(last.cumReturnPct)}</td>
         </tr>
@@ -4195,6 +4916,8 @@
 
     function renderInvAssetsTable() {
       const broker = document.getElementById('inv-broker-select').value || 'ALL';
+      const curr = getActiveInvCurrency(broker);
+      const fmtM = v => formatInvMoney(v, curr);
       const month = document.getElementById('inv-month-select').value;
       const clsFilter = document.getElementById('inv-filter-class').value;
       const search = (document.getElementById('inv-filter-search').value || '').toLowerCase().trim();
@@ -4205,7 +4928,7 @@
         return;
       }
 
-      const data = getBrokerDataForMonth(month, broker);
+      const data = getBrokerDataForMonth(month, broker, curr);
       const totalNet = data.netTotal || 0;
       const filtered = data.assets
         .filter(a => {
@@ -4226,22 +4949,36 @@
         const gainCls = analytics.monthGainBrl != null ? (analytics.monthGainBrl >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500';
         const retMCls = analytics.monthReturnPct != null ? (analytics.monthReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500';
         const hasFlow = Number(a.manualFlow) && Number(a.manualFlow) !== 0;
+        const isUsdAsset = a.originalCurrency === 'USD';
+        const showUsdSub = isUsdAsset && curr === 'BRL';
 
         return `
           <tr class="hover:bg-slate-800/30 transition">
             <td class="py-2.5 px-3 max-w-xs">
-              <div class="text-slate-100 font-medium truncate" title="${a.name}">${a.name}</div>
-              <div class="text-[10px] text-slate-400 truncate">${a.code}${a.rate ? ' • ' + a.rate : ''}${hasFlow ? ` • <span class="text-amber-300">Fluxo: ${formatBRL(a.manualFlow)}</span>` : ''}</div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-slate-100 font-medium truncate" title="${a.name}">${a.name}</span>
+                ${isUsdAsset ? `<span class="px-1.5 py-0.5 rounded bg-[#c9a84c]/15 text-[#e6c975] border border-[#c9a84c]/30 text-[9px] font-semibold shrink-0">USD</span>` : ''}
+              </div>
+              <div class="text-[10px] text-slate-400 truncate">${a.code}${a.rate ? ' • ' + a.rate : ''}${hasFlow ? ` • <span class="text-amber-300">Fluxo: ${fmtM(a.manualFlow)}</span>` : ''}</div>
             </td>
             <td class="py-2.5 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">${a.assetClass}</span></td>
-            <td class="py-2.5 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-medium">${a.broker}</span></td>
+            <td class="py-2.5 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded ${a.broker === 'Avenue' ? 'bg-[#c9a84c]/15 text-[#e6c975]' : 'bg-emerald-500/15 text-emerald-300'} text-[10px] font-medium">${a.broker}</span></td>
             <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${formatQty(a.quantity)}</td>
-            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${formatPrice(a.price)}</td>
-            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${formatBRL(a.grossValue)}</td>
-            <td class="py-2.5 px-2 text-right font-semibold text-white whitespace-nowrap">${formatBRL(a.netValue)}</td>
+            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap" title="${showUsdSub ? formatPrice(a.originalPrice, 'USD') : ''}">
+              <div>${formatPrice(a.price, curr)}</div>
+              ${showUsdSub ? `<div class="text-[10px] text-slate-500">${formatPrice(a.originalPrice, 'USD')}</div>` : ''}
+            </td>
+            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap" title="${showUsdSub ? formatUSD(a.originalGrossValue) : ''}">
+              <div>${fmtM(a.grossValue)}</div>
+              ${showUsdSub ? `<div class="text-[10px] text-slate-500">${formatUSD(a.originalGrossValue)}</div>` : ''}
+            </td>
+            <td class="py-2.5 px-2 text-right font-semibold text-white whitespace-nowrap" title="${showUsdSub ? formatUSD(a.originalNetValue) : ''}">
+              <div>${fmtM(a.netValue)}</div>
+              ${showUsdSub ? `<div class="text-[10px] text-slate-400 font-normal">${formatUSD(a.originalNetValue)}</div>` : ''}
+            </td>
             <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${pctCart.toFixed(1)}%</td>
-            <td class="py-2.5 px-2 text-right text-slate-400 whitespace-nowrap">${analytics.prevNet !== null ? formatBRL(analytics.prevNet) : '—'}</td>
-            <td class="py-2.5 px-2 text-right font-semibold whitespace-nowrap ${gainCls}">${analytics.monthGainBrl !== null ? (analytics.monthGainBrl > 0 ? '+' : '') + formatBRL(analytics.monthGainBrl) : '—'}</td>
+            <td class="py-2.5 px-2 text-right text-slate-400 whitespace-nowrap">${analytics.prevNet !== null ? fmtM(analytics.prevNet) : '—'}</td>
+            <td class="py-2.5 px-2 text-right font-semibold whitespace-nowrap ${gainCls}">${analytics.monthGainBrl !== null ? (analytics.monthGainBrl > 0 ? '+' : '') + fmtM(analytics.monthGainBrl) : '—'}</td>
             <td class="py-2.5 px-2 text-right whitespace-nowrap">
               <div class="font-semibold ${retMCls}">${formatPctSigned(analytics.monthReturnPct)}</div>
               <div class="text-[10px] text-slate-400">Acum: ${formatPctSigned(analytics.cumReturnPct)}</div>
@@ -4307,23 +5044,31 @@
         return;
       }
       const html = rows.map(({ month, broker, bd }) => {
-        const sumNet = (bd.assets || []).reduce((s, a) => s + (a.netValue || 0), 0);
+        const isUsd = bd.currency === 'USD';
+        const sumNetBrl = (bd.assets || []).reduce((s, a) => s + (a.netValue || 0), 0);
+        const sumNetUsd = isUsd ? (bd.assets || []).reduce((s, a) => s + (a.originalNetValue || 0), 0) : null;
         return `
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#040d09] border border-[#122b20] rounded-xl px-4 py-3">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-xs font-semibold">${formatMonthLabel(month)}</span>
-                <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 text-xs font-medium">${broker}</span>
+                <span class="px-2 py-0.5 rounded-md ${isUsd ? 'bg-[#c9a84c]/15 text-[#e6c975]' : 'bg-slate-800 text-slate-200'} text-xs font-medium">${broker}${isUsd ? ' (USD)' : ''}</span>
                 <span class="text-xs text-slate-400 truncate">${bd.fileName || 'Extrato PDF'}</span>
               </div>
               <div class="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-slate-400">
                 <span>${(bd.assets || []).length} ativos</span>
                 <span>•</span>
-                <span class="text-white font-medium">Líquido: ${formatBRL(sumNet)}</span>
+                <span class="text-white font-medium">Líquido: ${formatBRL(sumNetBrl)}${isUsd ? ` (${formatUSD(sumNetUsd)})` : ''}</span>
                 <span>•</span>
-                <span>Fluxo Externo:
+                <span>Fluxo (${isUsd ? 'US$' : 'R$'}):
                   <input type="number" step="0.01" value="${Number(bd.netFlow) || 0}" onchange="updateSnapshotNetFlow('${month}', '${broker}', this.value)" class="w-24 bg-[#081812] border border-[#122b20] rounded px-1.5 py-0.5 text-[11px] text-white focus:outline-none focus:border-emerald-500 ml-1" />
                 </span>
+                ${isUsd ? `
+                  <span>•</span>
+                  <span>USD/BRL:
+                    <input type="number" step="0.0001" value="${Number(bd.fxRate || 5.80).toFixed(4)}" onchange="updateSnapshotFxRate('${month}', '${broker}', this.value)" class="w-20 bg-[#081812] border border-[#c9a84c]/40 rounded px-1.5 py-0.5 text-[11px] text-[#e6c975] focus:outline-none focus:border-[#c9a84c] ml-1" />
+                  </span>
+                ` : ''}
               </div>
             </div>
             <button onclick="promptDeleteInvSnapshot('${month}', '${broker}')" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-medium transition">
@@ -4336,6 +5081,26 @@
       if (listEl) listEl.innerHTML = html;
       if (importListEl) importListEl.innerHTML = html;
       lucide.createIcons();
+    }
+
+    function updateSnapshotFxRate(month, broker, rawVal) {
+      const bd = invState.snapshots[month] && invState.snapshots[month].brokers && invState.snapshots[month].brokers[broker];
+      const fx = parseFloat(rawVal);
+      if (!bd || !fx || fx <= 0) return;
+      bd.fxRate = fx;
+      bd.assets = applyFxRateToAssets(bd.assets || [], fx);
+      if (bd.summary) {
+        if (bd.summary.originalGrossTotal != null) bd.summary.grossTotal = Number((bd.summary.originalGrossTotal * fx).toFixed(2));
+        if (bd.summary.originalNetTotal != null) bd.summary.netTotal = Number((bd.summary.originalNetTotal * fx).toFixed(2));
+        if (bd.summary.originalPrevNetTotal != null) {
+          bd.summary.prevGrossTotal = Number((bd.summary.originalPrevNetTotal * fx).toFixed(2));
+          bd.summary.prevNetTotal = Number((bd.summary.originalPrevNetTotal * fx).toFixed(2));
+        }
+      }
+      saveInvState();
+      renderInvestmentsDashboard();
+      renderInvSnapshotsList();
+      showToast(`Cotação USD/BRL de ${broker} (${formatMonthLabel(month)}) atualizada para R$ ${fx.toFixed(4)}.`, 'success');
     }
 
     function updateSnapshotNetFlow(month, broker, rawVal) {
@@ -4410,8 +5175,10 @@
       bindInvDropzone(invImportDropzone, invImportPdfInput);
       const prevMonthEl = document.getElementById('inv-prev-month');
       const prevBrokerEl = document.getElementById('inv-prev-broker');
+      const prevFxEl = document.getElementById('inv-prev-fxrate');
       if (prevMonthEl) prevMonthEl.addEventListener('change', renderInvPreviewModalContent);
       if (prevBrokerEl) prevBrokerEl.addEventListener('change', renderInvPreviewModalContent);
+      if (prevFxEl) prevFxEl.addEventListener('input', renderInvPreviewModalContent);
 
       // Dropzone
       const dropzone = document.getElementById('dropzone');
