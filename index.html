@@ -4765,16 +4765,22 @@
       }
 
       // Offshore FX & Dividends Strip (when Avenue is present in this month)
+      const aveUsdMonth = broker === 'Avenue' ? getBrokerDataForMonth(selectedMonth, 'Avenue', 'USD') : null;
+      const aveBrlMonth = broker === 'Avenue' ? getBrokerDataForMonth(selectedMonth, 'Avenue', 'BRL') : null;
       if (offshoreStrip) {
         if (point.fxRate || point.dividendsUsd) {
           offshoreStrip.classList.remove('hidden');
           const d = point.dividendsUsd;
           const fx = point.fxRate || 5.80;
+          const aveUsdBadge = (broker === 'Avenue' && aveUsdMonth)
+            ? `<span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold">Patrimônio em USD: ${formatUSD(aveUsdMonth.netTotal)}</span>`
+            : '';
           offshoreStrip.innerHTML = `
             <div class="flex flex-wrap items-center gap-2 text-slate-300">
               <span class="px-2 py-0.5 rounded bg-[#c9a84c]/15 text-[#e6c975] font-semibold text-[10px] uppercase">Offshore USD</span>
-              <span>Cotação USD/BRL de referência (${formatMonthLabel(point.month)}): <strong class="text-white">R$ ${fx.toFixed(4)}</strong></span>
-              ${curr === 'USD' ? `<span class="text-emerald-300 font-medium">• Exibindo rentabilidade pura em dólar (USD)</span>` : ''}
+              ${aveUsdBadge}
+              <span>Cotação USD/BRL (${formatMonthLabel(point.month)}): <strong class="text-white">R$ ${fx.toFixed(4)}</strong></span>
+              ${curr === 'USD' ? `<span class="text-emerald-300 font-medium">• Rentabilidade pura em dólar (USD)</span>` : ''}
             </div>
             ${d ? `
               <div class="flex flex-wrap items-center gap-2 text-slate-300">
@@ -4792,9 +4798,17 @@
       // 5 KPI Cards
       const taxesProvisioned = Math.max(0, point.grossTotal - point.netTotal);
       document.getElementById('inv-kpi-net').textContent = fmtM(point.netTotal);
-      document.getElementById('inv-kpi-gross').textContent = curr === 'USD'
-        ? `Avenue Securities • Cotação R$ ${(point.fxRate || 5.80).toFixed(4)}`
-        : `Bruto: ${formatBRL(point.grossTotal)} • IR/IOF: ${formatBRL(taxesProvisioned)}`;
+      const grossSubEl = document.getElementById('inv-kpi-gross');
+      if (broker === 'Avenue') {
+        const fx = point.fxRate || 5.80;
+        const usdVal = aveUsdMonth ? aveUsdMonth.netTotal : (point.netTotal / fx);
+        const brlVal = aveBrlMonth ? aveBrlMonth.netTotal : (point.netTotal * fx);
+        grossSubEl.innerHTML = curr === 'USD'
+          ? `<span class="text-emerald-300 font-semibold">${formatBRL(brlVal)}</span> • Cotação R$ ${fx.toFixed(4)}`
+          : `<span class="text-[#e6c975] font-semibold">${formatUSD(usdVal)}</span> • Cotação R$ ${fx.toFixed(4)}`;
+      } else {
+        grossSubEl.textContent = `Bruto: ${formatBRL(point.grossTotal)} • IR/IOF: ${formatBRL(taxesProvisioned)}`;
+      }
 
       const varEl = document.getElementById('inv-kpi-var-brl');
       if (point.variationBrl !== null) {
@@ -4838,9 +4852,9 @@
       document.getElementById('inv-months-badge').textContent = `${series.length} ${series.length === 1 ? 'mês' : 'meses'}`;
 
       // Charts & Monthly History
-      renderInvEvolutionChart(series, curr);
+      renderInvEvolutionChart(series, curr, broker);
       renderInvAllocationChart(point, curr);
-      renderInvMonthlyHistory(series, selectedMonth, curr);
+      renderInvMonthlyHistory(series, selectedMonth, curr, broker);
 
       // Class Returns Table (Mês, 12M, ITD), Assets Table & Snapshots
       renderInvClassReturnsTable(series, selectedMonth, broker, curr);
@@ -4849,7 +4863,7 @@
       lucide.createIcons();
     }
 
-    function renderInvEvolutionChart(series, curr = 'BRL') {
+    function renderInvEvolutionChart(series, curr = 'BRL', broker = 'ALL') {
       if (invCharts.evolution) invCharts.evolution.destroy();
       const ctx = document.getElementById('inv-chart-evolution');
       const labels = series.map(s => formatMonthLabel(s.month));
@@ -4953,6 +4967,13 @@
             ? (s.monthGainBrl >= 0 ? 'text-emerald-400' : 'text-rose-400')
             : 'text-slate-500';
 
+          let altCurrencyHtml = '';
+          if (broker === 'Avenue') {
+            const altData = getBrokerDataForMonth(s.month, 'Avenue', curr === 'BRL' ? 'USD' : 'BRL');
+            const altTxt = curr === 'BRL' ? formatUSD(altData.netTotal) : formatBRL(altData.netTotal);
+            altCurrencyHtml = `<div class="text-[11px] font-semibold ${curr === 'BRL' ? 'text-[#e6c975]' : 'text-emerald-300'} mt-0.5">${altTxt}</div>`;
+          }
+
           return `
             <div class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2.5">
               <div class="flex items-center justify-between gap-2">
@@ -4960,6 +4981,7 @@
                 <span class="text-[10px] font-semibold ${varCls}" title="Variação total do patrimônio no mês">${varTxt}</span>
               </div>
               <div class="text-sm font-bold text-white mt-0.5">${fmtM(s.netTotal)}</div>
+              ${altCurrencyHtml}
               <div class="border-t border-[#122b20] mt-2 pt-1.5 space-y-1 text-[10px]">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-slate-400">Entradas/Saídas</span>
@@ -5203,7 +5225,7 @@
       }
     }
 
-    function renderInvMonthlyHistory(series, selectedMonth, curr = 'BRL') {
+    function renderInvMonthlyHistory(series, selectedMonth, curr = 'BRL', broker = 'ALL') {
       const tbody = document.getElementById('inv-monthly-history-tbody');
       if (!tbody) return;
       if (!series.length) {
@@ -5236,7 +5258,9 @@
             </td>
             <td class="py-3 px-3 text-right whitespace-nowrap">
               <div class="font-semibold text-white">${fmtM(s.netTotal)}</div>
-              <div class="text-[10px] text-slate-400">Bruto: ${fmtM(s.grossTotal)}</div>
+              ${broker === 'Avenue'
+                ? `<div class="text-[10px] font-semibold ${curr === 'BRL' ? 'text-[#e6c975]' : 'text-emerald-300'}">${curr === 'BRL' ? formatUSD(getBrokerDataForMonth(s.month, 'Avenue', 'USD').netTotal) : formatBRL(getBrokerDataForMonth(s.month, 'Avenue', 'BRL').netTotal)}</div>`
+                : `<div class="text-[10px] text-slate-400">Bruto: ${fmtM(s.grossTotal)}</div>`}
             </td>
             <td class="py-3 px-3 text-right whitespace-nowrap">
               ${s.variationBrl !== null ? `
@@ -5267,7 +5291,10 @@
       const totalRowHtml = `
         <tr class="bg-[#040d09]/90 border-t-2 border-emerald-600/40">
           <td class="py-3 px-3 font-bold text-white whitespace-nowrap">Acumulado (${series.length} ${series.length === 1 ? 'mês' : 'meses'})</td>
-          <td class="py-3 px-3 text-right font-bold text-white whitespace-nowrap">${fmtM(last.netTotal)}</td>
+          <td class="py-3 px-3 text-right font-bold text-white whitespace-nowrap">
+            <div>${fmtM(last.netTotal)}</div>
+            ${broker === 'Avenue' ? `<div class="text-[10px] font-semibold ${curr === 'BRL' ? 'text-[#e6c975]' : 'text-emerald-300'}">${curr === 'BRL' ? formatUSD(getBrokerDataForMonth(last.month, 'Avenue', 'USD').netTotal) : formatBRL(getBrokerDataForMonth(last.month, 'Avenue', 'BRL').netTotal)}</div>` : ''}
+          </td>
           <td class="py-3 px-3 text-right whitespace-nowrap">
             <div class="font-bold ${totalVarBrl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${totalVarBrl > 0 ? '+' : ''}${fmtM(totalVarBrl)}</div>
             <div class="text-[10px] text-slate-400">${formatPctSigned(totalVarPct)}</div>
