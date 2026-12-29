@@ -154,6 +154,10 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
+          <select id="dash-year-select" onchange="onDashYearChange()" class="bg-[#081812] border border-emerald-600/40 rounded-xl px-3.5 py-2 text-sm font-medium text-emerald-200 focus:outline-none focus:border-emerald-400">
+            <option value="ALL">Todos os anos</option>
+          </select>
+
           <select id="dash-month-select" onchange="renderDashboard()" class="bg-[#081812] border border-[#122b20] rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
             <option value="ALL">Todos os meses</option>
           </select>
@@ -302,7 +306,7 @@
           <div class="lg:col-span-7 bg-[#081812] border border-[#122b20] rounded-2xl p-5 flex flex-col">
             <div class="mb-4">
               <h3 class="font-semibold text-white">Evolução Mensal</h3>
-              <p class="text-xs text-slate-400">Receitas vs. Gastos Totais e linha de Sobra mensal</p>
+              <p class="text-xs text-slate-400">Receitas vs. Gastos Totais mês a mês</p>
             </div>
             <div class="h-80 relative flex-1">
               <canvas id="chart-monthly"></canvas>
@@ -2014,13 +2018,45 @@
     // =========================================================================
     // RENDER: DASHBOARD
     // =========================================================================
-    function populateDashboardMonths() {
+    function onDashYearChange() {
+      populateDashboardMonths(true);
+      renderDashboard();
+    }
+
+    function populateDashboardMonths(keepSelectedYear = false) {
+      const yearSel = document.getElementById('dash-year-select');
       const sel = document.getElementById('dash-month-select');
-      const prev = sel.value;
-      const months = [...new Set(state.transactions.map(getTxMonth))].filter(Boolean).sort().reverse();
-      sel.innerHTML = `<option value="ALL">Todos os meses</option>` + months.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
-      if (prev && (prev === 'ALL' || months.includes(prev))) {
-        sel.value = prev;
+      const prevMonth = sel.value;
+      const allMonthsDesc = [...new Set(state.transactions.map(getTxMonth))].filter(Boolean).sort().reverse();
+
+      const years = [...new Set(allMonthsDesc.map(m => m.slice(0, 4)))].sort().reverse();
+      if (yearSel) {
+        const prevYear = yearSel.value;
+        const hadOptions = yearSel.options.length > 1;
+        yearSel.innerHTML =
+          years.map(y => `<option value="${y}">Ano ${y}</option>`).join('') +
+          `<option value="ALL">Todos os anos</option>`;
+
+        if (keepSelectedYear && (prevYear === 'ALL' || years.includes(prevYear))) {
+          yearSel.value = prevYear;
+        } else if (hadOptions && (prevYear === 'ALL' || years.includes(prevYear))) {
+          yearSel.value = prevYear;
+        } else if (years.length > 0) {
+          yearSel.value = years[0];
+        } else {
+          yearSel.value = 'ALL';
+        }
+      }
+
+      const activeYear = yearSel ? yearSel.value : 'ALL';
+      const months = activeYear === 'ALL'
+        ? allMonthsDesc
+        : allMonthsDesc.filter(m => m.startsWith(`${activeYear}-`));
+
+      const allLabel = activeYear === 'ALL' ? 'Todos os meses' : `Todos os meses de ${activeYear}`;
+      sel.innerHTML = `<option value="ALL">${allLabel}</option>` + months.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
+      if (prevMonth && (prevMonth === 'ALL' || months.includes(prevMonth))) {
+        sel.value = prevMonth;
       } else if (months.length > 0) {
         sel.value = months[0]; // Default to most recent month
       }
@@ -2033,9 +2069,14 @@
       document.getElementById('dash-content').classList.toggle('hidden', !hasData);
       if (!hasData) return;
 
+      const yearSel = document.getElementById('dash-year-select');
+      if (yearSel && yearSel.options.length <= 1) {
+        populateDashboardMonths();
+      }
+      const selectedYear = yearSel ? (yearSel.value || 'ALL') : 'ALL';
       const selectedMonth = document.getElementById('dash-month-select').value;
       const filtered = selectedMonth === 'ALL'
-        ? state.transactions
+        ? (selectedYear === 'ALL' ? state.transactions : state.transactions.filter(t => getTxMonth(t).startsWith(`${selectedYear}-`)))
         : state.transactions.filter(t => getTxMonth(t) === selectedMonth);
 
       const pagFaturas = filtered.filter(t => t.type === 'pagamento_fatura' || t.category === 'Pagamento de Fatura');
@@ -2130,7 +2171,7 @@
       renderCategoryList(catEntries, rawExpense);
 
       // Monthly Evolution Chart
-      renderMonthlyEvolutionChart();
+      renderMonthlyEvolutionChart(selectedYear);
     }
 
     function renderCategoryChart(entries) {
@@ -2190,7 +2231,7 @@
       }).join('');
     }
 
-    function renderMonthlyEvolutionChart() {
+    function renderMonthlyEvolutionChart(selectedYear = 'ALL') {
       if (charts.monthly) charts.monthly.destroy();
       const ctx = document.getElementById('chart-monthly');
 
@@ -2205,6 +2246,7 @@
           t.type === 'resgate_investimento'
         ) return;
         const m = getTxMonth(t);
+        if (selectedYear !== 'ALL' && !m.startsWith(`${selectedYear}-`)) return;
         if (!map[m]) map[m] = { inc: 0, exp: 0 };
         if (t.type === 'pix_recebido' || t.category === 'PIX Recebido') map[m].exp -= t.amount;
         else if (t.type === 'receita') map[m].inc += t.amount;
@@ -2214,7 +2256,6 @@
       const months = Object.keys(map).sort();
       const incomes = months.map(m => map[m].inc);
       const expenses = months.map(m => map[m].exp);
-      const balances = months.map(m => map[m].inc - map[m].exp);
 
       charts.monthly = new Chart(ctx, {
         data: {
@@ -2225,27 +2266,14 @@
               label: 'Receitas',
               data: incomes,
               backgroundColor: '#007a49',
-              borderRadius: 6,
-              order: 2
+              borderRadius: 6
             },
             {
               type: 'bar',
               label: 'Gastos',
               data: expenses,
               backgroundColor: '#f43f5e',
-              borderRadius: 6,
-              order: 2
-            },
-            {
-              type: 'line',
-              label: 'Sobra (Saldo)',
-              data: balances,
-              borderColor: '#c9a84c',
-              backgroundColor: '#c9a84c',
-              borderWidth: 2.5,
-              tension: 0.3,
-              pointRadius: 4,
-              order: 1
+              borderRadius: 6
             }
           ]
         },
