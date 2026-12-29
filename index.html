@@ -2778,6 +2778,32 @@
       return source;
     }
 
+    function getUploadPeriodLabel(u, linkedTxs) {
+      if (u.billingMonth && /^\d{4}-\d{2}$/.test(u.billingMonth)) {
+        return formatMonthLabel(u.billingMonth);
+      }
+      const linked = Array.isArray(linkedTxs)
+        ? linkedTxs
+        : state.transactions.filter(t => t.uploadId === u.id);
+      const counts = {};
+      for (const t of linked) {
+        const ym = t.billingMonth || (t.date ? t.date.slice(0, 7) : '');
+        if (ym && /^\d{4}-\d{2}$/.test(ym)) {
+          counts[ym] = (counts[ym] || 0) + 1;
+        }
+      }
+      const months = Object.keys(counts).sort();
+      if (months.length === 1) return formatMonthLabel(months[0]);
+      if (months.length > 1) {
+        const total = linked.length || 1;
+        const sortedByCount = months.slice().sort((a, b) => counts[b] - counts[a]);
+        const topMonth = sortedByCount[0];
+        if (counts[topMonth] / total >= 0.75) return formatMonthLabel(topMonth);
+        return `${formatMonthLabel(months[0])}–${formatMonthLabel(months[months.length - 1])}`;
+      }
+      return 'Sem período';
+    }
+
     function renderUploadHistory() {
       const listEl = document.getElementById('upload-history-list');
       const undoBtn = document.getElementById('btn-undo-last-upload');
@@ -2793,7 +2819,13 @@
 
       listEl.innerHTML = uploads.map((u, idx) => {
         const linked = state.transactions.filter(t => t.uploadId === u.id);
-        const displayName = getUploadDisplayName(u, linked);
+        const periodLabel = getUploadPeriodLabel(u, linked);
+        const originLabel = u.origin || u.formatLabel || 'Extrato';
+        const originBadgeCls = originLabel.includes('Itaú') && originLabel.includes('Conta')
+          ? 'bg-sky-500/15 text-sky-300'
+          : originLabel.includes('Itaú')
+            ? 'bg-[#c9a84c]/15 text-[#e6c975]'
+            : 'bg-slate-800 text-slate-200';
         const recSum = linked.filter(t => t.type === 'receita').reduce((s, t) => s + t.amount, 0);
         const despSum = linked.filter(t => t.type === 'despesa').reduce((s, t) => s + t.amount, 0);
         const pixRecSum = linked.filter(t => t.type === 'pix_recebido').reduce((s, t) => s + t.amount, 0);
@@ -2804,8 +2836,10 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#040d09] border border-[#122b20] rounded-xl px-4 py-3">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                ${idx === 0 ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold uppercase tracking-wide">Mais recente</span>` : ''}
-                <span class="text-sm font-semibold text-white truncate">${displayName}</span>
+                <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-xs font-semibold">${periodLabel}</span>
+                <span class="px-2 py-0.5 rounded-md ${originBadgeCls} text-xs font-medium">${originLabel}</span>
+                ${idx === 0 ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 text-[10px] font-semibold uppercase tracking-wide">Mais recente</span>` : ''}
+                <span class="text-xs text-slate-400 truncate">${u.formatLabel || u.fileName || 'Extrato'}</span>
               </div>
               <div class="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-slate-400">
                 <span>Enviado em ${formatDateTimeBR(u.uploadedAt)}</span>
