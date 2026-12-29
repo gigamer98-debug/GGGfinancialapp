@@ -5523,10 +5523,10 @@
         }
       });
 
-      // Render crisp monthly summary strip below the chart separating Cash Flow vs. Asset Returns (newest first)
+      // Render crisp monthly summary strip below the chart separating Cash Flow vs. Asset Returns (all months, newest first)
       const stripEl = document.getElementById('inv-evolution-monthly-strip');
       if (stripEl) {
-        stripEl.innerHTML = series.slice(-8).reverse().map(s => {
+        stripEl.innerHTML = series.slice().reverse().map(s => {
           const varTxt = s.variationBrl !== null
             ? `${s.variationBrl > 0 ? '+' : ''}${fmtM(s.variationBrl)}`
             : 'Base inicial';
@@ -5823,7 +5823,7 @@
         return `${monthFullNames[parseInt(m, 10) - 1] || m} / ${y}`;
       };
 
-      const rowsHtml = series.map(s => {
+      const rowsHtml = series.slice().reverse().map(s => {
         const isSelected = s.month === selectedMonth;
         const varCls = s.variationBrl !== null ? (s.variationBrl >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500';
         const gainCls = s.monthGainBrl !== null ? (s.monthGainBrl >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-500';
