@@ -717,7 +717,7 @@
             <div class="h-52 relative">
               <canvas id="inv-chart-allocation"></canvas>
             </div>
-            <div id="inv-allocation-list" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+            <div id="inv-allocation-list" class="space-y-2"></div>
           </div>
         </div>
 
@@ -5523,10 +5523,10 @@
         }
       });
 
-      // Render crisp monthly summary strip below the chart separating Cash Flow vs. Asset Returns
+      // Render crisp monthly summary strip below the chart separating Cash Flow vs. Asset Returns (newest first)
       const stripEl = document.getElementById('inv-evolution-monthly-strip');
       if (stripEl) {
-        stripEl.innerHTML = series.slice(-8).map(s => {
+        stripEl.innerHTML = series.slice(-8).reverse().map(s => {
           const varTxt = s.variationBrl !== null
             ? `${s.variationBrl > 0 ? '+' : ''}${fmtM(s.variationBrl)}`
             : 'Base inicial';
