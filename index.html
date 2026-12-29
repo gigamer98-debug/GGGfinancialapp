@@ -809,8 +809,6 @@
                   <th class="py-3 px-3">Ativo</th>
                   <th class="py-3 px-2">Classe</th>
                   <th class="py-3 px-2">Corretora</th>
-                  <th class="py-3 px-2 text-right">Qtd</th>
-                  <th class="py-3 px-2 text-right">Preço</th>
                   <th class="py-3 px-2 text-right">Saldo Bruto</th>
                   <th class="py-3 px-2 text-right">Saldo Líquido</th>
                   <th class="py-3 px-2 text-right">% Cart.</th>
@@ -5306,7 +5304,7 @@
         document.getElementById('inv-kpi-ret-month-sub').textContent = 'Modified Dietz';
         document.getElementById('inv-kpi-ret-cum').textContent = '—';
         document.getElementById('inv-kpi-ret-cum-sub').textContent = 'Encadeada por cota';
-        document.getElementById('inv-assets-tbody').innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-500">Nenhum snapshot importado para a corretora selecionada (${broker}).</td></tr>`;
+        document.getElementById('inv-assets-tbody').innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-500">Nenhum snapshot importado para a corretora selecionada (${broker}).</td></tr>`;
         renderInvSnapshotsList();
         return;
       }
@@ -5904,7 +5902,7 @@
 
       const tbody = document.getElementById('inv-assets-tbody');
       if (!month) {
-        tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-500">Nenhum mês selecionado.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-500">Nenhum mês selecionado.</td></tr>`;
         return;
       }
 
@@ -5920,7 +5918,7 @@
         .sort((a, b) => (b.netValue || 0) - (a.netValue || 0));
 
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-500">Nenhum ativo encontrado com esses filtros.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-500">Nenhum ativo encontrado com esses filtros.</td></tr>`;
         return;
       }
 
@@ -5944,11 +5942,6 @@
             </td>
             <td class="py-2.5 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">${a.assetClass}</span></td>
             <td class="py-2.5 px-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded ${a.broker === 'Avenue' ? 'bg-[#c9a84c]/15 text-[#e6c975]' : (a.broker === 'Clear' ? 'bg-sky-500/15 text-sky-300' : 'bg-emerald-500/15 text-emerald-300')} text-[10px] font-medium">${a.broker}</span></td>
-            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap">${formatQty(a.quantity)}</td>
-            <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap" title="${showUsdSub ? formatPrice(a.originalPrice, 'USD') : ''}">
-              <div>${formatPrice(a.price, curr)}</div>
-              ${showUsdSub ? `<div class="text-[10px] text-slate-500">${formatPrice(a.originalPrice, 'USD')}</div>` : ''}
-            </td>
             <td class="py-2.5 px-2 text-right text-slate-300 whitespace-nowrap" title="${showUsdSub ? formatUSD(a.originalGrossValue) : ''}">
               <div>${fmtM(a.grossValue)}</div>
               ${showUsdSub ? `<div class="text-[10px] text-slate-500">${formatUSD(a.originalGrossValue)}</div>` : ''}
