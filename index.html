@@ -1403,13 +1403,26 @@
           } else {
             state._migratedPixRecebidoV1 = true;
           }
+          if (!parsed._migratedNovViagensV1) {
+            state.transactions.forEach(t => {
+              if (t.type === 'despesa' && t.date && t.date >= '2026-11-14' && t.date <= '2026-11-25') {
+                t.category = 'Viagens';
+                t.manualCategory = true;
+                migrated = true;
+              }
+            });
+            state._migratedNovViagensV1 = true;
+            migrated = true;
+          } else {
+            state._migratedNovViagensV1 = true;
+          }
           if (migrated) saveState();
           return;
         }
       } catch (e) {
         console.error('Erro ao ler localStorage:', e);
       }
-      state = { transactions: [], rules: getDefaultRules(), uploads: [], _migratedCategoriesV1: true, _migratedPixRecebidoV1: true };
+      state = { transactions: [], rules: getDefaultRules(), uploads: [], _migratedCategoriesV1: true, _migratedPixRecebidoV1: true, _migratedNovViagensV1: true };
       saveState();
     }
 
@@ -2600,6 +2613,7 @@
       const tx = state.transactions.find(t => t.id === id);
       if (!tx) return;
       tx.category = cat;
+      tx.manualCategory = true;
       const typeChanged = syncTypeWithCategory(tx);
       saveState();
       if (typeChanged) renderTransactions();
@@ -2823,19 +2837,37 @@
     }
 
     function reapplyAllRules() {
-      let updated = 0;
-      state.transactions.forEach(t => {
-        const nextCat = categorize(t.description, t.type);
-        let changed = false;
-        if (nextCat !== t.category) {
-          t.category = nextCat;
-          changed = true;
+      openConfirmModal(
+        'Reaplicar regras cadastradas?',
+        'As regras cadastradas serão aplicadas apenas nos lançamentos que combinam com alguma palavra-chave. Lançamentos sem regra correspondente permanecem exatamente como estão.',
+        () => {
+          const skipTypes = new Set(['pagamento_fatura', 'transferencia_interna', 'pix_recebido', 'aporte_investimento', 'resgate_investimento']);
+          let updated = 0;
+          state.transactions.forEach(t => {
+            if (skipTypes.has(t.type)) return;
+            const normDesc = normalizeText(t.description);
+            let matchedCat = null;
+            for (const r of state.rules) {
+              if (r.keyword && normDesc.includes(normalizeText(r.keyword))) {
+                matchedCat = r.category;
+                break;
+              }
+            }
+            // Se não há regra cadastrada para este lançamento, ignora e mantém como está
+            if (!matchedCat) return;
+            let changed = false;
+            if (matchedCat !== t.category) {
+              t.category = matchedCat;
+              changed = true;
+            }
+            if (syncTypeWithCategory(t)) changed = true;
+            if (changed) updated++;
+          });
+          saveState();
+          if (currentTab === 'transactions') renderTransactions();
+          showToast(`Regras aplicadas! ${updated} lançamento(s) atualizado(s); itens sem regra foram preservados.`, 'success');
         }
-        if (syncTypeWithCategory(t)) changed = true;
-        if (changed) updated++;
-      });
-      saveState();
-      showToast(`Regras reaplicadas! ${updated} lançamento(s) atualizado(s).`, 'success');
+      );
     }
 
     function exportBackup() {
