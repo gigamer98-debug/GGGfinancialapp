@@ -411,12 +411,12 @@
           <table class="w-full text-sm text-left">
             <thead class="text-xs text-slate-400 uppercase bg-[#040d09]/60 border-b border-[#122b20]">
               <tr>
-                <th class="py-3 px-4">Data / Comp.</th>
-                <th class="py-3 px-3">Descrição</th>
-                <th class="py-3 px-3">Origem</th>
-                <th class="py-3 px-3">Tipo</th>
-                <th class="py-3 px-3">Categoria</th>
-                <th class="py-3 px-3 text-right">Valor</th>
+                <th onclick="toggleTxSort('date')" class="py-3 px-4 cursor-pointer select-none hover:text-emerald-300 transition whitespace-nowrap">Data / Comp. <span id="tx-sort-date" class="ml-1 text-emerald-400">▼</span></th>
+                <th onclick="toggleTxSort('description')" class="py-3 px-3 cursor-pointer select-none hover:text-emerald-300 transition whitespace-nowrap">Descrição <span id="tx-sort-description" class="ml-1 text-slate-600">⇅</span></th>
+                <th onclick="toggleTxSort('origin')" class="py-3 px-3 cursor-pointer select-none hover:text-emerald-300 transition whitespace-nowrap">Origem <span id="tx-sort-origin" class="ml-1 text-slate-600">⇅</span></th>
+                <th onclick="toggleTxSort('type')" class="py-3 px-3 cursor-pointer select-none hover:text-emerald-300 transition whitespace-nowrap">Tipo <span id="tx-sort-type" class="ml-1 text-slate-600">⇅</span></th>
+                <th onclick="toggleTxSort('category')" class="py-3 px-3 cursor-pointer select-none hover:text-emerald-300 transition whitespace-nowrap">Categoria <span id="tx-sort-category" class="ml-1 text-slate-600">⇅</span></th>
+                <th onclick="toggleTxSort('amount')" class="py-3 px-3 text-right cursor-pointer select-none hover:text-emerald-300 transition whitespace-nowrap">Valor <span id="tx-sort-amount" class="ml-1 text-slate-600">⇅</span></th>
                 <th class="py-3 px-4 text-right">Ações</th>
               </tr>
             </thead>
@@ -1418,7 +1418,7 @@
           }
           if (!parsed._migratedMayJunViagensV1) {
             state.transactions.forEach(t => {
-              if (t.type === 'despesa' && t.date && t.date >= '2026-05-30' && t.date <= '2026-06-11') {
+              if (t.type === 'despesa' && t.origin === 'Cartão BTG' && t.date && t.date >= '2026-05-30' && t.date <= '2026-06-11') {
                 t.category = 'Viagens';
                 t.manualCategory = true;
                 migrated = true;
@@ -2505,6 +2505,33 @@
       });
     }
 
+      const txSortState = { col: 'date', dir: 'desc' };
+
+      function toggleTxSort(col) {
+        if (txSortState.col === col) {
+          txSortState.dir = txSortState.dir === 'desc' ? 'asc' : 'desc';
+        } else {
+          txSortState.col = col;
+          txSortState.dir = (col === 'date' || col === 'amount') ? 'desc' : 'asc';
+        }
+        updateTxSortIndicators();
+        renderTransactions();
+      }
+
+      function updateTxSortIndicators() {
+        ['date', 'description', 'origin', 'type', 'category', 'amount'].forEach(c => {
+          const el = document.getElementById(`tx-sort-${c}`);
+          if (!el) return;
+          if (txSortState.col === c) {
+            el.textContent = txSortState.dir === 'desc' ? '▼' : '▲';
+            el.className = 'ml-1 text-emerald-400';
+          } else {
+            el.textContent = '⇅';
+            el.className = 'ml-1 text-slate-600';
+          }
+        });
+      }
+
     function renderTransactions() {
       const q = document.getElementById('flt-search').value.toLowerCase().trim();
       const fMonths = txMultiFilters.month;
@@ -2519,7 +2546,24 @@
         if (fTypes.size > 0 && !fTypes.has(t.type)) return false;
         if (fCats.size > 0 && !fCats.has(t.category)) return false;
         return true;
-      }).sort((a, b) => b.date.localeCompare(a.date));
+      }).sort((a, b) => {
+        const dir = txSortState.dir === 'asc' ? 1 : -1;
+        switch (txSortState.col) {
+          case 'amount':
+            return (Math.abs(a.amount || 0) - Math.abs(b.amount || 0)) * dir;
+          case 'description':
+            return String(a.description || '').localeCompare(String(b.description || ''), 'pt-BR') * dir;
+          case 'origin':
+            return String(a.origin || '').localeCompare(String(b.origin || ''), 'pt-BR') * dir;
+          case 'type':
+            return formatTypeLabel(a.type).localeCompare(formatTypeLabel(b.type), 'pt-BR') * dir;
+          case 'category':
+            return String(a.category || '').localeCompare(String(b.category || ''), 'pt-BR') * dir;
+          case 'date':
+          default:
+            return String(a.date || '').localeCompare(String(b.date || '')) * dir;
+        }
+      });
 
       const singleType = fTypes.size === 1 ? [...fTypes][0] : 'ALL';
       let sum = 0;
