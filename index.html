@@ -331,42 +331,71 @@
         </button>
       </div>
 
-      <!-- Filters Card -->
+      <!-- Filters Card (Multi-Select Checkboxes for Mês, Origem, Tipo, Categoria) -->
       <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         <div class="lg:col-span-1">
           <label class="block text-[11px] text-slate-400 mb-1">Buscar descrição</label>
-          <input id="flt-search" oninput="renderTransactions()" type="text" placeholder="Ex: Uber, iFood, Insper..." class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          <input id="flt-search" oninput="renderTransactions()" type="text" placeholder="Ex: Uber, iFood, Insper..." class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
         </div>
-        <div>
+
+        <div class="relative tx-multi-filter" data-filter="month">
           <label class="block text-[11px] text-slate-400 mb-1">Mês (Competência)</label>
-          <select id="flt-month" onchange="renderTransactions()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
-            <option value="ALL">Todos os meses</option>
-          </select>
+          <button type="button" id="flt-btn-month" onclick="toggleTxFilterMenu('month', event)" class="w-full flex items-center justify-between gap-2 bg-[#040d09] border border-[#122b20] hover:border-emerald-500/60 rounded-xl px-3 py-2 text-sm text-slate-200 transition text-left">
+            <span id="flt-label-month" class="truncate">Todos os meses</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 shrink-0"></i>
+          </button>
+          <div id="flt-menu-month" class="hidden absolute left-0 right-0 mt-1.5 bg-[#081812] border border-emerald-600/40 rounded-xl shadow-2xl z-30 p-2 space-y-1.5 min-w-[200px]">
+            <div class="flex items-center justify-between px-1.5 pb-1.5 border-b border-[#122b20] text-[11px]">
+              <button type="button" onclick="selectAllTxFilter('month')" class="text-emerald-400 hover:text-emerald-300 font-medium">Todos</button>
+              <button type="button" onclick="clearTxFilter('month')" class="text-slate-400 hover:text-white font-medium">Limpar</button>
+            </div>
+            <div id="flt-list-month" class="max-h-56 overflow-y-auto space-y-0.5 pr-1"></div>
+          </div>
         </div>
-        <div>
+
+        <div class="relative tx-multi-filter" data-filter="origin">
           <label class="block text-[11px] text-slate-400 mb-1">Origem</label>
-          <select id="flt-origin" onchange="renderTransactions()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
-            <option value="ALL">Todas as origens</option>
-          </select>
+          <button type="button" id="flt-btn-origin" onclick="toggleTxFilterMenu('origin', event)" class="w-full flex items-center justify-between gap-2 bg-[#040d09] border border-[#122b20] hover:border-emerald-500/60 rounded-xl px-3 py-2 text-sm text-slate-200 transition text-left">
+            <span id="flt-label-origin" class="truncate">Todas as origens</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 shrink-0"></i>
+          </button>
+          <div id="flt-menu-origin" class="hidden absolute left-0 right-0 mt-1.5 bg-[#081812] border border-emerald-600/40 rounded-xl shadow-2xl z-30 p-2 space-y-1.5 min-w-[200px]">
+            <div class="flex items-center justify-between px-1.5 pb-1.5 border-b border-[#122b20] text-[11px]">
+              <button type="button" onclick="selectAllTxFilter('origin')" class="text-emerald-400 hover:text-emerald-300 font-medium">Todas</button>
+              <button type="button" onclick="clearTxFilter('origin')" class="text-slate-400 hover:text-white font-medium">Limpar</button>
+            </div>
+            <div id="flt-list-origin" class="max-h-56 overflow-y-auto space-y-0.5 pr-1"></div>
+          </div>
         </div>
-        <div>
+
+        <div class="relative tx-multi-filter" data-filter="type">
           <label class="block text-[11px] text-slate-400 mb-1">Tipo</label>
-          <select id="flt-type" onchange="renderTransactions()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
-            <option value="ALL">Todos os tipos</option>
-            <option value="despesa">Despesa</option>
-            <option value="receita">Receita</option>
-            <option value="pix_recebido">PIX Recebido</option>
-            <option value="aporte_investimento">Aporte Investimento</option>
-            <option value="resgate_investimento">Resgate Investimento</option>
-            <option value="pagamento_fatura">Pagamento de Fatura</option>
-            <option value="transferencia_interna">Transferência Interna</option>
-          </select>
+          <button type="button" id="flt-btn-type" onclick="toggleTxFilterMenu('type', event)" class="w-full flex items-center justify-between gap-2 bg-[#040d09] border border-[#122b20] hover:border-emerald-500/60 rounded-xl px-3 py-2 text-sm text-slate-200 transition text-left">
+            <span id="flt-label-type" class="truncate">Todos os tipos</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 shrink-0"></i>
+          </button>
+          <div id="flt-menu-type" class="hidden absolute left-0 right-0 mt-1.5 bg-[#081812] border border-emerald-600/40 rounded-xl shadow-2xl z-30 p-2 space-y-1.5 min-w-[210px]">
+            <div class="flex items-center justify-between px-1.5 pb-1.5 border-b border-[#122b20] text-[11px]">
+              <button type="button" onclick="selectAllTxFilter('type')" class="text-emerald-400 hover:text-emerald-300 font-medium">Todos</button>
+              <button type="button" onclick="clearTxFilter('type')" class="text-slate-400 hover:text-white font-medium">Limpar</button>
+            </div>
+            <div id="flt-list-type" class="max-h-56 overflow-y-auto space-y-0.5 pr-1"></div>
+          </div>
         </div>
-        <div>
+
+        <div class="relative tx-multi-filter" data-filter="category">
           <label class="block text-[11px] text-slate-400 mb-1">Categoria</label>
-          <select id="flt-category" onchange="renderTransactions()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
-            <option value="ALL">Todas as categorias</option>
-          </select>
+          <button type="button" id="flt-btn-category" onclick="toggleTxFilterMenu('category', event)" class="w-full flex items-center justify-between gap-2 bg-[#040d09] border border-[#122b20] hover:border-emerald-500/60 rounded-xl px-3 py-2 text-sm text-slate-200 transition text-left">
+            <span id="flt-label-category" class="truncate">Todas as categorias</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 shrink-0"></i>
+          </button>
+          <div id="flt-menu-category" class="hidden absolute left-0 right-0 sm:left-auto sm:right-0 mt-1.5 bg-[#081812] border border-emerald-600/40 rounded-xl shadow-2xl z-30 p-2 space-y-1.5 min-w-[230px]">
+            <div class="flex items-center justify-between px-1.5 pb-1.5 border-b border-[#122b20] text-[11px]">
+              <button type="button" onclick="selectAllTxFilter('category')" class="text-emerald-400 hover:text-emerald-300 font-medium">Todas</button>
+              <button type="button" onclick="clearTxFilter('category')" class="text-slate-400 hover:text-white font-medium">Limpar</button>
+            </div>
+            <div id="flt-list-category" class="max-h-56 overflow-y-auto space-y-0.5 pr-1"></div>
+          </div>
         </div>
       </div>
 
@@ -2295,11 +2324,124 @@
       });
     }
 
+    const txMultiFilters = {
+      month: new Set(),
+      origin: new Set(),
+      type: new Set(),
+      category: new Set()
+    };
+    const txFilterOptionsCache = {
+      month: [],
+      origin: [],
+      type: [
+        { value: 'despesa', label: 'Despesa' },
+        { value: 'receita', label: 'Receita' },
+        { value: 'pix_recebido', label: 'PIX Recebido' },
+        { value: 'aporte_investimento', label: 'Aporte Investimento' },
+        { value: 'resgate_investimento', label: 'Resgate Investimento' },
+        { value: 'pagamento_fatura', label: 'Pagamento de Fatura' },
+        { value: 'transferencia_interna', label: 'Transferência Interna' }
+      ],
+      category: []
+    };
+    const TX_FILTER_DEFAULTS = {
+      month: 'Todos os meses',
+      origin: 'Todas as origens',
+      type: 'Todos os tipos',
+      category: 'Todas as categorias'
+    };
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.tx-multi-filter')) {
+        ['month', 'origin', 'type', 'category'].forEach(k => {
+          const menu = document.getElementById(`flt-menu-${k}`);
+          if (menu) menu.classList.add('hidden');
+        });
+      }
+    });
+
+    function toggleTxFilterMenu(key, ev) {
+      if (ev) ev.stopPropagation();
+      ['month', 'origin', 'type', 'category'].forEach(k => {
+        const menu = document.getElementById(`flt-menu-${k}`);
+        if (!menu) return;
+        if (k === key) menu.classList.toggle('hidden');
+        else menu.classList.add('hidden');
+      });
+    }
+
+    function toggleTxFilterOption(key, val, checked) {
+      if (checked) txMultiFilters[key].add(val);
+      else txMultiFilters[key].delete(val);
+      updateTxFilterLabel(key);
+      renderTransactions();
+    }
+
+    function selectAllTxFilter(key) {
+      txMultiFilters[key].clear();
+      renderTxFilterChecklist(key);
+      updateTxFilterLabel(key);
+      renderTransactions();
+    }
+
+    function clearTxFilter(key) {
+      txMultiFilters[key].clear();
+      renderTxFilterChecklist(key);
+      updateTxFilterLabel(key);
+      renderTransactions();
+    }
+
+    function renderTxFilterChecklist(key) {
+      const listEl = document.getElementById(`flt-list-${key}`);
+      if (!listEl) return;
+      const opts = txFilterOptionsCache[key] || [];
+      if (!opts.length) {
+        listEl.innerHTML = `<p class="text-[11px] text-slate-500 px-2 py-1">Sem opções</p>`;
+        return;
+      }
+      listEl.innerHTML = opts.map(opt => {
+        const checked = txMultiFilters[key].has(opt.value) ? 'checked' : '';
+        const safeVal = String(opt.value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `
+          <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#122b20]/60 cursor-pointer text-xs text-slate-200 select-none">
+            <input type="checkbox" ${checked} onchange="toggleTxFilterOption('${key}', '${safeVal}', this.checked)" class="rounded border-slate-600 bg-[#040d09] text-emerald-500 focus:ring-0" />
+            <span class="truncate">${opt.label}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function updateTxFilterLabel(key) {
+      const lblEl = document.getElementById(`flt-label-${key}`);
+      const btnEl = document.getElementById(`flt-btn-${key}`);
+      if (!lblEl) return;
+      const sel = [...txMultiFilters[key]];
+      if (sel.length === 0) {
+        lblEl.textContent = TX_FILTER_DEFAULTS[key];
+        lblEl.className = 'truncate text-slate-200';
+        if (btnEl) btnEl.classList.remove('border-emerald-500/70');
+      } else if (sel.length === 1) {
+        const opt = (txFilterOptionsCache[key] || []).find(o => o.value === sel[0]);
+        lblEl.textContent = opt ? opt.label : sel[0];
+        lblEl.className = 'truncate text-emerald-300 font-medium';
+        if (btnEl) btnEl.classList.add('border-emerald-500/70');
+      } else {
+        lblEl.textContent = `${sel.length} selecionados`;
+        lblEl.className = 'truncate text-emerald-300 font-medium';
+        if (btnEl) btnEl.classList.add('border-emerald-500/70');
+      }
+    }
+
     function jumpToFilteredType(type) {
       const dashMonth = document.getElementById('dash-month-select').value;
       switchTab('transactions');
-      document.getElementById('flt-month').value = dashMonth;
-      document.getElementById('flt-type').value = type;
+      txMultiFilters.month.clear();
+      txMultiFilters.origin.clear();
+      txMultiFilters.type.clear();
+      txMultiFilters.category.clear();
+      if (dashMonth && dashMonth !== 'ALL') txMultiFilters.month.add(dashMonth);
+      if (type && type !== 'ALL') txMultiFilters.type.add(type);
+      populateTransactionFilters();
       renderTransactions();
     }
 
@@ -2320,60 +2462,60 @@
     }
 
     function populateTransactionFilters() {
-      const mSel = document.getElementById('flt-month');
-      const oSel = document.getElementById('flt-origin');
-      const cSel = document.getElementById('flt-category');
+      const months = [...new Set(state.transactions.map(t => t.billingMonth || t.date.slice(0, 7)))].filter(Boolean).sort().reverse();
+      txFilterOptionsCache.month = months.map(m => ({ value: m, label: formatMonthLabel(m) }));
+      [...txMultiFilters.month].forEach(v => { if (!months.includes(v)) txMultiFilters.month.delete(v); });
 
-      const prevM = mSel.value, prevO = oSel.value, prevC = cSel.value;
+      const origins = [...new Set(state.transactions.map(t => t.origin))].filter(Boolean).sort();
+      txFilterOptionsCache.origin = origins.map(o => ({ value: o, label: o }));
+      [...txMultiFilters.origin].forEach(v => { if (!origins.includes(v)) txMultiFilters.origin.delete(v); });
 
-      const months = [...new Set(state.transactions.map(t => t.billingMonth || t.date.slice(0, 7)))].sort().reverse();
-      mSel.innerHTML = `<option value="ALL">Todos os meses</option>` + months.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
-      if (months.includes(prevM)) mSel.value = prevM;
+      txFilterOptionsCache.category = CATEGORIES.map(c => ({ value: c, label: c }));
+      [...txMultiFilters.category].forEach(v => { if (!CATEGORIES.includes(v)) txMultiFilters.category.delete(v); });
 
-      const origins = [...new Set(state.transactions.map(t => t.origin))].sort();
-      oSel.innerHTML = `<option value="ALL">Todas as origens</option>` + origins.map(o => `<option value="${o}">${o}</option>`).join('');
-      if (origins.includes(prevO)) oSel.value = prevO;
-
-      cSel.innerHTML = `<option value="ALL">Todas as categorias</option>` + CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
-      if (CATEGORIES.includes(prevC)) cSel.value = prevC;
+      ['month', 'origin', 'type', 'category'].forEach(k => {
+        renderTxFilterChecklist(k);
+        updateTxFilterLabel(k);
+      });
     }
 
     function renderTransactions() {
       const q = document.getElementById('flt-search').value.toLowerCase().trim();
-      const fM = document.getElementById('flt-month').value;
-      const fO = document.getElementById('flt-origin').value;
-      const fT = document.getElementById('flt-type').value;
-      const fC = document.getElementById('flt-category').value;
+      const fMonths = txMultiFilters.month;
+      const fOrigins = txMultiFilters.origin;
+      const fTypes = txMultiFilters.type;
+      const fCats = txMultiFilters.category;
 
       const list = state.transactions.filter(t => {
         if (q && !t.description.toLowerCase().includes(q)) return false;
-        if (fM !== 'ALL' && (t.billingMonth || t.date.slice(0, 7)) !== fM) return false;
-        if (fO !== 'ALL' && t.origin !== fO) return false;
-        if (fT !== 'ALL' && t.type !== fT) return false;
-        if (fC !== 'ALL' && t.category !== fC) return false;
+        if (fMonths.size > 0 && !fMonths.has(t.billingMonth || t.date.slice(0, 7))) return false;
+        if (fOrigins.size > 0 && !fOrigins.has(t.origin)) return false;
+        if (fTypes.size > 0 && !fTypes.has(t.type)) return false;
+        if (fCats.size > 0 && !fCats.has(t.category)) return false;
         return true;
       }).sort((a, b) => b.date.localeCompare(a.date));
 
+      const singleType = fTypes.size === 1 ? [...fTypes][0] : 'ALL';
       let sum = 0;
-      if (fT === 'aporte_investimento') {
+      if (singleType === 'aporte_investimento') {
         sum = list.reduce((acc, t) => acc + Math.abs(t.amount), 0);
-      } else if (fT === 'resgate_investimento') {
+      } else if (singleType === 'resgate_investimento') {
         sum = list.reduce((acc, t) => acc + Math.abs(t.amount), 0);
-      } else if (fT === 'pix_recebido') {
+      } else if (singleType === 'pix_recebido') {
         sum = list.reduce((acc, t) => acc + t.amount, 0);
-      } else if (fT === 'transferencia_interna') {
+      } else if (singleType === 'transferencia_interna') {
         sum = list.reduce((acc, t) => acc + t.amount, 0);
       } else {
         sum = list.reduce((acc, t) => acc + (t.type === 'despesa' ? -t.amount : ((t.type === 'receita' || t.type === 'pix_recebido') ? t.amount : 0)), 0);
       }
       document.getElementById('tx-count-label').textContent = `${list.length} lançamento(s) exibido(s)`;
-      document.getElementById('tx-sum-label').textContent = fT === 'aporte_investimento'
+      document.getElementById('tx-sum-label').textContent = singleType === 'aporte_investimento'
         ? `Total de aportes filtrados: ${formatBRL(sum)}`
-        : (fT === 'resgate_investimento'
+        : (singleType === 'resgate_investimento'
           ? `Total de resgates filtrados: ${formatBRL(sum)}`
-          : (fT === 'pix_recebido'
+          : (singleType === 'pix_recebido'
             ? `Total PIX Recebido (abate gastos): ${sum > 0 ? '+' : ''}${formatBRL(sum)}`
-            : (fT === 'transferencia_interna'
+            : (singleType === 'transferencia_interna'
               ? `Saldo líquido das transferências: ${sum > 0 ? '+' : ''}${formatBRL(sum)}`
               : `Saldo líquido filtrado: ${formatBRL(sum)}`)));
 
