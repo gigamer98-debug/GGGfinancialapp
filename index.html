@@ -796,6 +796,7 @@
                 <option value="Renda Variável (Offshore)">Renda Variável (Offshore)</option>
                 <option value="Caixa (Offshore)">Caixa (Offshore)</option>
                 <option value="Proventos a Receber">Proventos a Receber</option>
+                <option value="Valores em Trânsito">Valores em Trânsito</option>
                 <option value="Conta Corrente">Conta Corrente</option>
               </select>
               <input id="inv-filter-search" oninput="renderInvAssetsTable()" type="text" placeholder="Buscar ativo ou código..." class="bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500 w-44 sm:w-52" />
@@ -2793,6 +2794,7 @@
       'Renda Variável (Offshore)',
       'Caixa (Offshore)',
       'Proventos a Receber',
+      'Valores em Trânsito',
       'Conta Corrente'
     ];
     const INV_CLASS_COLORS = {
@@ -2804,6 +2806,7 @@
       'Renda Variável (Offshore)': '#14b8a6',
       'Caixa (Offshore)': '#60a5fa',
       'Proventos a Receber': '#fbbf24',
+      'Valores em Trânsito': '#fb923c',
       'Conta Corrente': '#38bdf8'
     };
     const INV_BROKER_COLORS = {
@@ -3140,6 +3143,7 @@
       const rfDebugLines = [];
       const rendaVariavel = [];
       let contaCorrenteVal = null;
+      let valoresTransitoVal = null;
       const detectedFlows = [];
 
       let pendingFund = null;
@@ -3211,6 +3215,11 @@
           pendingFund = null;
           continue;
         }
+        if (/VALORES\s+EM\s+TRANSITO\s*[-–]/.test(norm)) {
+          section = /MOVIMENTACAO/.test(norm) ? 'ignore' : 'transito_pos';
+          pendingFund = null;
+          continue;
+        }
         if (/^(NOTAS\s+EXPLICATIVAS|INFORMACOES\s+IMPORTANTES|RENTABILIDADE\s+CONSOLIDADA|EXTRATO\s+CONSOLIDADO\s+DE\s+RENTABILIDADE|COMPOSICAO\s+DA\s+CARTEIRA|DERIVATIVOS|PREVIDENCIA\s*[-–])/.test(norm)) {
           section = 'ignore';
           pendingFund = null;
@@ -3223,10 +3232,11 @@
         }
 
         // --- SECTION: SUMÁRIO (usually page 3) ---
-        if (section === 'summary' || (line.page === 3 && /(FUNDOS DE INVESTIMENTO|RENDA FIXA|RENDA VARIAVEL|CONTA CORRENTE|^TOTAL\b)/.test(norm))) {
-          const marketMatch = norm.match(/^(FUNDOS DE INVESTIMENTO|RENDA FIXA|RENDA VARIAVEL|CONTA CORRENTE|TOTAL)\b/);
+        if (section === 'summary' || (line.page === 3 && /(FUNDOS DE INVESTIMENTO|RENDA FIXA|RENDA VARIAVEL|VALORES EM TRANSITO|CONTA CORRENTE|^TOTAL\b)/.test(norm))) {
+          const marketMatch = norm.match(/^(FUNDOS DE INVESTIMENTO|RENDA FIXA|RENDA VARIAVEL|VALORES EM TRANSITO|CONTA CORRENTE|TOTAL)\b/);
           if (marketMatch) {
-            const nums = extractBtgNumTokens(txt).filter(t => !t.isPct && !t.isDash).map(t => t.value);
+            // Keep dash ('-') tokens as 0 so a previous-month balance followed by '-' doesn't shift into current month!
+            const nums = extractBtgNumTokens(txt).filter(t => !t.isPct).map(t => t.value);
             if (nums.length >= 2) {
               const key = marketMatch[1];
               let prevGross = null, prevNet = null, gross = null, net = null;
@@ -3529,10 +3539,22 @@
 
         // --- SECTION: CONTA CORRENTE - POSIÇÃO ---
         if (section === 'cc_pos') {
-          if (/VALOR\s+FINANCEIRO|SALDO|DISPONIVEL|^TOTAL\b/.test(norm) || (contaCorrenteVal === null && /\d+,\d{2}/.test(txt))) {
+          if (/LIMITE|CHEQUE|MARGEM|GARANTIA|ANTERIOR/.test(norm)) continue;
+          if (/VALOR\s+FINANCEIRO|SALDO|^TOTAL\b/.test(norm) || (contaCorrenteVal === null && /\d+,\d{2}/.test(txt))) {
+            const toks = extractBtgNumTokens(txt).filter(t => !t.isPct && !t.isDash);
+            if (toks.length >= 1 && contaCorrenteVal === null) {
+              contaCorrenteVal = toks[toks.length - 1].value;
+            }
+          }
+          continue;
+        }
+
+        // --- SECTION: VALORES EM TRÂNSITO - POSIÇÃO ---
+        if (section === 'transito_pos') {
+          if (/^TOTAL\b|VALOR\s+FINANCEIRO|SALDO/.test(norm)) {
             const toks = extractBtgNumTokens(txt).filter(t => !t.isPct && !t.isDash);
             if (toks.length >= 1) {
-              contaCorrenteVal = toks[toks.length - 1].value;
+              valoresTransitoVal = toks[toks.length - 1].value;
             }
           }
           continue;
@@ -3604,9 +3626,10 @@
       // 4. Assemble all assets
       const assets = [...fundos, ...rendaFixa, ...rendaVariavel];
 
-      // Add Conta Corrente asset (use Sumário fallback if cc_pos wasn't matched)
-      if (contaCorrenteVal === null && summary.byMarket['CONTA CORRENTE']) {
-        contaCorrenteVal = summary.byMarket['CONTA CORRENTE'].net ?? summary.byMarket['CONTA CORRENTE'].gross ?? null;
+      // Add Conta Corrente asset (trust Sumário when present so previous-month or limit lines never override 0,00)
+      if (summary.byMarket['CONTA CORRENTE']) {
+        const sumCc = summary.byMarket['CONTA CORRENTE'].net ?? summary.byMarket['CONTA CORRENTE'].gross ?? null;
+        if (sumCc !== null) contaCorrenteVal = sumCc;
       }
       if (contaCorrenteVal !== null && Math.abs(contaCorrenteVal) > 0) {
         assets.push({
@@ -3622,6 +3645,31 @@
           iof: 0,
           netValue: contaCorrenteVal,
           prevNetValue: summary.byMarket['CONTA CORRENTE'] ? summary.byMarket['CONTA CORRENTE'].prevNet : null,
+          nominalVariation: null,
+          monthReturnPct: null,
+          manualFlow: 0
+        });
+      }
+
+      // Add Valores em Trânsito asset (prefer Sumário or transito_pos)
+      if (summary.byMarket['VALORES EM TRANSITO']) {
+        const sumTr = summary.byMarket['VALORES EM TRANSITO'].net ?? summary.byMarket['VALORES EM TRANSITO'].gross ?? null;
+        if (sumTr !== null) valoresTransitoVal = sumTr;
+      }
+      if (valoresTransitoVal !== null && Math.abs(valoresTransitoVal) > 0) {
+        assets.push({
+          id: 'BTG::TRANSITO::SALDO',
+          broker: 'BTG',
+          assetClass: 'Valores em Trânsito',
+          name: 'Valores em Trânsito BTG Pactual',
+          code: 'TRANSITO-BTG',
+          quantity: 1,
+          price: valoresTransitoVal,
+          grossValue: valoresTransitoVal,
+          ir: 0,
+          iof: 0,
+          netValue: valoresTransitoVal,
+          prevNetValue: summary.byMarket['VALORES EM TRANSITO'] ? summary.byMarket['VALORES EM TRANSITO'].prevNet : null,
           nominalVariation: null,
           monthReturnPct: null,
           manualFlow: 0
@@ -4739,6 +4787,10 @@
         const isClose = Math.abs(diffNet) < 1.0;
 
         const isClearBroker = broker === 'Clear' || pendingInvImport.broker === 'Clear';
+        const hasBtgTransito = Boolean(
+          (pendingInvImport.summary.byMarket && pendingInvImport.summary.byMarket['VALORES EM TRANSITO']) ||
+          displayAssets.some(a => a.assetClass === 'Valores em Trânsito')
+        );
         const byClassMap = isClearBroker ? [
           { label: 'Ações / BDRs', classes: ['Renda Variável'], sumKey: 'ACOES' },
           { label: 'Fundos Imobiliários', classes: ['Fundos Imobiliários'], sumKey: 'FIIS' },
@@ -4748,6 +4800,7 @@
           { label: 'Fundos + Liquidez', classes: ['Fundos de Investimento', 'Liquidez'], sumKey: 'FUNDOS DE INVESTIMENTO' },
           { label: 'Renda Fixa', classes: ['Renda Fixa'], sumKey: 'RENDA FIXA' },
           { label: 'Renda Variável', classes: ['Renda Variável'], sumKey: 'RENDA VARIAVEL' },
+          ...(hasBtgTransito ? [{ label: 'Valores em Trânsito', classes: ['Valores em Trânsito'], sumKey: 'VALORES EM TRANSITO' }] : []),
           { label: 'Conta Corrente', classes: ['Conta Corrente'], sumKey: 'CONTA CORRENTE' }
         ];
         const classCheckHtml = byClassMap.map(m => {
@@ -5680,6 +5733,7 @@
       const investmentClasses = INV_CLASS_ORDER.filter(cls =>
         cls !== 'Conta Corrente' &&
         cls !== 'Proventos a Receber' &&
+        cls !== 'Valores em Trânsito' &&
         upto.some(s => (s.byClass[cls] || 0) > 0)
       );
       const rowsHtml = investmentClasses.map(cls => {
