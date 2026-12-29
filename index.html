@@ -6014,21 +6014,24 @@
       const first = series[0];
       const last = series[series.length - 1];
       const baseStart = first.prevNetTotal !== null && first.prevNetTotal > 0 ? first.prevNetTotal : first.netTotal;
-      const totalVarBrl = last.netTotal - baseStart;
-      const totalVarPct = baseStart > 0 ? (totalVarBrl / baseStart) * 100 : null;
+      const hasAnyVar = series.some(s => s.variationBrl !== null);
+      const totalVarBrl = hasAnyVar ? series.reduce((acc, s) => acc + (s.variationBrl || 0), 0) : 0;
+      const totalVarPct = hasAnyVar && baseStart > 0 ? (totalVarBrl / baseStart) * 100 : null;
       const totalFlow = series.reduce((acc, s) => acc + (s.netFlow || 0), 0);
       const totalGain = series.reduce((acc, s) => acc + (s.monthGainBrl || 0), 0);
 
       const totalRowHtml = `
-        <tr class="bg-[#040d09]/90 border-t-2 border-emerald-600/40">
-          <td class="py-3 px-3 font-bold text-white whitespace-nowrap">Acumulado${yearLabel ? ' ' + yearLabel : ''} (${series.length} ${series.length === 1 ? 'mês' : 'meses'})</td>
+        <tr class="bg-[#040d09]/95 border-b-2 border-emerald-600/40">
+          <td class="py-3 px-3 font-bold text-emerald-300 whitespace-nowrap">Acumulado${yearLabel ? ' ' + yearLabel : ''} (${series.length} ${series.length === 1 ? 'mês' : 'meses'})</td>
           <td class="py-3 px-3 text-right font-bold text-white whitespace-nowrap">
             <div>${fmtM(last.netTotal)}</div>
             ${broker === 'Avenue' ? `<div class="text-[10px] font-semibold ${curr === 'BRL' ? 'text-[#e6c975]' : 'text-emerald-300'}">${curr === 'BRL' ? formatUSD(getBrokerDataForMonth(last.month, 'Avenue', 'USD').netTotal) : formatBRL(getBrokerDataForMonth(last.month, 'Avenue', 'BRL').netTotal)}</div>` : ''}
           </td>
           <td class="py-3 px-3 text-right whitespace-nowrap">
-            <div class="font-bold ${totalVarBrl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${totalVarBrl > 0 ? '+' : ''}${fmtM(totalVarBrl)}</div>
-            <div class="text-[10px] text-slate-400">${formatPctSigned(totalVarPct)}</div>
+            ${hasAnyVar ? `
+              <div class="font-bold ${totalVarBrl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${totalVarBrl > 0 ? '+' : ''}${fmtM(totalVarBrl)}</div>
+              <div class="text-[10px] text-slate-400">${formatPctSigned(totalVarPct)}</div>
+            ` : `<span class="text-slate-500">—</span>`}
           </td>
           <td class="py-3 px-3 text-right font-semibold whitespace-nowrap ${totalFlow > 0 ? 'text-emerald-400' : (totalFlow < 0 ? 'text-rose-400' : 'text-slate-400')}">${totalFlow > 0 ? '+' : ''}${fmtM(totalFlow)}</td>
           <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${totalGain >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${totalGain > 0 ? '+' : ''}${fmtM(totalGain)}</td>
@@ -6037,7 +6040,7 @@
         </tr>
       `;
 
-      tbody.innerHTML = rowsHtml + totalRowHtml;
+      tbody.innerHTML = totalRowHtml + rowsHtml;
     }
 
     function renderInvAssetsTable() {
