@@ -592,11 +592,15 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
+          <select id="inv-year-select" onchange="onInvYearChange()" class="bg-[#081812] border border-emerald-600/40 rounded-xl px-3.5 py-2 text-sm font-medium text-emerald-200 focus:outline-none focus:border-emerald-400">
+            <option value="ALL">Todos os anos</option>
+          </select>
+
           <select id="inv-month-select" onchange="renderInvestmentsDashboard()" class="bg-[#081812] border border-[#122b20] rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
             <option value="">Sem meses importados</option>
           </select>
 
-          <select id="inv-broker-select" onchange="renderInvestmentsDashboard()" class="bg-[#081812] border border-[#122b20] rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+          <select id="inv-broker-select" onchange="populateInvMonths(); renderInvestmentsDashboard()" class="bg-[#081812] border border-[#122b20] rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
             <option value="ALL">Todas as corretoras</option>
             <option value="BTG">BTG Pactual</option>
             <option value="Avenue">Avenue Securities (USD)</option>
@@ -661,11 +665,11 @@
 
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
             <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
-              <span>ENTRADAS E SAÍDAS</span>
+              <span id="inv-kpi-flow-title">ENTRADAS E SAÍDAS</span>
               <i data-lucide="arrow-left-right" class="w-4 h-4 text-[#e6c975]"></i>
             </div>
             <p id="inv-kpi-flow" class="text-2xl font-bold text-white">R$ 0,00</p>
-            <p id="inv-kpi-flow-sub" class="text-xs text-slate-400 mt-1">Acum. período: R$ 0,00</p>
+            <div id="inv-kpi-flow-sub" class="text-xs text-slate-400 mt-1">Acum. período: R$ 0,00</div>
           </div>
 
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
@@ -679,7 +683,7 @@
 
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
             <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
-              <span>RENTABILIDADE ACUMULADA</span>
+              <span id="inv-kpi-ret-cum-title">RENTABILIDADE ACUMULADA</span>
               <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
             </div>
             <p id="inv-kpi-ret-cum" class="text-2xl font-bold text-emerald-400">0,00%</p>
@@ -5299,17 +5303,51 @@
     }
 
     // --- Investments Dashboard Rendering ---
-    function populateInvMonths(preferredMonth = null) {
+    function onInvYearChange() {
+      populateInvMonths(null, true);
+      renderInvestmentsDashboard();
+    }
+
+    function populateInvMonths(preferredMonth = null, keepSelectedYear = false) {
+      const yearSel = document.getElementById('inv-year-select');
       const sel = document.getElementById('inv-month-select');
       const broker = document.getElementById('inv-broker-select').value || 'ALL';
-      const prev = preferredMonth || sel.value;
-      const months = getSortedInvMonths(broker).reverse();
+      const prevMonth = preferredMonth || sel.value;
+      const allMonthsDesc = getSortedInvMonths(broker).reverse();
+
+      const years = [...new Set(allMonthsDesc.map(m => m.slice(0, 4)))].sort().reverse();
+      if (yearSel) {
+        const prevYear = yearSel.value;
+        const hadOptions = yearSel.options.length > 1;
+        yearSel.innerHTML =
+          years.map(y => `<option value="${y}">Ano ${y}</option>`).join('') +
+          `<option value="ALL">Todos os anos (ITD)</option>`;
+
+        if (preferredMonth && years.includes(preferredMonth.slice(0, 4))) {
+          yearSel.value = preferredMonth.slice(0, 4);
+        } else if (keepSelectedYear && (prevYear === 'ALL' || years.includes(prevYear))) {
+          yearSel.value = prevYear;
+        } else if (hadOptions && (prevYear === 'ALL' || years.includes(prevYear))) {
+          yearSel.value = prevYear;
+        } else if (years.length > 0) {
+          // Default to most recent year so new year starts with a clean view
+          yearSel.value = years[0];
+        } else {
+          yearSel.value = 'ALL';
+        }
+      }
+
+      const activeYear = yearSel ? yearSel.value : 'ALL';
+      const months = activeYear === 'ALL'
+        ? allMonthsDesc
+        : allMonthsDesc.filter(m => m.startsWith(`${activeYear}-`));
+
       if (!months.length) {
         sel.innerHTML = `<option value="">Sem meses importados</option>`;
         return;
       }
       sel.innerHTML = months.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
-      if (prev && months.includes(prev)) sel.value = prev;
+      if (prevMonth && months.includes(prevMonth)) sel.value = prevMonth;
       else sel.value = months[0];
     }
 
@@ -5335,12 +5373,13 @@
       if (!hasAnyGlobal) return;
 
       const sel = document.getElementById('inv-month-select');
-      const series = computePortfolioSeries(broker);
+      const yearSel = document.getElementById('inv-year-select');
+      const fullSeries = computePortfolioSeries(broker);
       const offshoreStrip = document.getElementById('inv-offshore-strip');
       const clearProvStrip = document.getElementById('inv-clear-proventos-strip');
       const gapWarnEl = document.getElementById('inv-gap-warning');
 
-      if (!series.length) {
+      if (!fullSeries.length) {
         if (offshoreStrip) offshoreStrip.classList.add('hidden');
         if (clearProvStrip) clearProvStrip.classList.add('hidden');
         if (gapWarnEl) gapWarnEl.classList.add('hidden');
@@ -5362,8 +5401,43 @@
         return;
       }
 
-      if (!sel.value || !series.some(s => s.month === sel.value)) {
+      if (yearSel && yearSel.options.length <= 1) {
         populateInvMonths();
+      }
+      const selectedYear = yearSel ? (yearSel.value || 'ALL') : 'ALL';
+      const isYearScoped = selectedYear !== 'ALL';
+      let series = isYearScoped
+        ? fullSeries.filter(s => s.month.startsWith(`${selectedYear}-`))
+        : fullSeries;
+      if (!series.length) {
+        if (yearSel) yearSel.value = 'ALL';
+        series = fullSeries;
+      }
+
+      // Recompute period-scoped cumulative return & gain cleanly for the selected year (while keeping each month's exact return vs prior month, including Jan vs Dec!)
+      let scopedFactor = 1;
+      let scopedGain = 0;
+      let hasScopedGain = false;
+      let scopedCumFlow = 0;
+      series = series.map(s => {
+        scopedCumFlow += (s.netFlow || 0);
+        if (s.monthReturnPct !== null && !isNaN(s.monthReturnPct)) {
+          scopedFactor *= (1 + s.monthReturnPct / 100);
+        }
+        if (s.monthGainBrl !== null && !isNaN(s.monthGainBrl)) {
+          scopedGain += s.monthGainBrl;
+          hasScopedGain = true;
+        }
+        return {
+          ...s,
+          cumFlow: scopedCumFlow,
+          cumGainBrl: hasScopedGain ? scopedGain : null,
+          cumReturnPct: (scopedFactor - 1) * 100
+        };
+      });
+
+      if (!sel.value || !series.some(s => s.month === sel.value)) {
+        populateInvMonths(null, true);
       }
       const selectedMonth = sel.value || series[series.length - 1].month;
       const point = series.find(s => s.month === selectedMonth) || series[series.length - 1];
@@ -5455,13 +5529,29 @@
       }
 
       const flowEl = document.getElementById('inv-kpi-flow');
+      const flowTitleEl = document.getElementById('inv-kpi-flow-title');
       if (flowEl) {
-        const fVal = point.netFlow || 0;
-        const cFlow = point.cumFlow || 0;
-        flowEl.textContent = fVal !== 0 ? `${fVal > 0 ? '+' : ''}${fmtM(fVal)}` : fmtM(0);
-        flowEl.className = `text-2xl font-bold ${fVal > 0 ? 'text-emerald-400' : (fVal < 0 ? 'text-rose-400' : 'text-slate-200')}`;
-        const flowKind = fVal > 0 ? 'Aporte líquido' : (fVal < 0 ? 'Retirada líquida' : 'Sem aportes/saídas');
-        document.getElementById('inv-kpi-flow-sub').textContent = `${flowKind} • Acum: ${cFlow > 0 ? '+' : ''}${fmtM(cFlow)}`;
+        const fMonth = point.netFlow || 0;
+        const periodTotalFlow = series.reduce((acc, s) => acc + (s.netFlow || 0), 0);
+        const periodInflows = series.reduce((acc, s) => acc + ((s.netFlow || 0) > 0 ? s.netFlow : 0), 0);
+        const periodOutflows = series.reduce((acc, s) => acc + ((s.netFlow || 0) < 0 ? Math.abs(s.netFlow) : 0), 0);
+        const mainFlow = isYearScoped ? periodTotalFlow : periodTotalFlow;
+
+        if (flowTitleEl) {
+          flowTitleEl.textContent = isYearScoped ? `ENTRADAS E SAÍDAS (${selectedYear})` : 'ENTRADAS E SAÍDAS (TOTAL)';
+        }
+        flowEl.textContent = mainFlow !== 0 ? `${mainFlow > 0 ? '+' : ''}${fmtM(mainFlow)}` : fmtM(0);
+        flowEl.className = `text-2xl font-bold ${mainFlow > 0 ? 'text-emerald-400' : (mainFlow < 0 ? 'text-rose-400' : 'text-slate-200')}`;
+        document.getElementById('inv-kpi-flow-sub').innerHTML = `
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+            <span class="text-slate-300">Mês (${formatMonthLabel(point.month)}): <strong class="${fMonth > 0 ? 'text-emerald-400' : (fMonth < 0 ? 'text-rose-400' : 'text-slate-300')}">${fMonth > 0 ? '+' : ''}${fmtM(fMonth)}</strong></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-2 text-[10px] text-slate-400 mt-0.5">
+            <span class="text-emerald-400/90">+${fmtM(periodInflows)}</span>
+            <span>•</span>
+            <span class="text-rose-400/90">-${fmtM(periodOutflows)}</span>
+          </div>
+        `;
       }
 
       const retMEl = document.getElementById('inv-kpi-ret-month');
@@ -5476,21 +5566,27 @@
       }
 
       const retCEl = document.getElementById('inv-kpi-ret-cum');
+      const retCTitleEl = document.getElementById('inv-kpi-ret-cum-title');
+      if (retCTitleEl) {
+        retCTitleEl.textContent = isYearScoped ? `RENTABILIDADE EM ${selectedYear}` : 'RENTABILIDADE ACUMULADA';
+      }
       retCEl.textContent = formatPctSigned(point.cumReturnPct);
       retCEl.className = `text-2xl font-bold ${point.cumReturnPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
       const cumGainTxt = point.cumGainBrl !== null
         ? `Ganho líquido: ${point.cumGainBrl > 0 ? '+' : ''}${fmtM(point.cumGainBrl)} • `
         : '';
       document.getElementById('inv-kpi-ret-cum-sub').textContent = `${cumGainTxt}Desde ${formatMonthLabel(series[0].month)}`;
-      document.getElementById('inv-months-badge').textContent = `${series.length} ${series.length === 1 ? 'mês' : 'meses'}`;
+      document.getElementById('inv-months-badge').textContent = isYearScoped
+        ? `${selectedYear} • ${series.length} ${series.length === 1 ? 'mês' : 'meses'}`
+        : `${series.length} ${series.length === 1 ? 'mês' : 'meses'}`;
 
       // Charts & Monthly History
       renderInvEvolutionChart(series, curr, broker);
       renderInvAllocationChart(point, curr);
-      renderInvMonthlyHistory(series, selectedMonth, curr, broker);
+      renderInvMonthlyHistory(series, selectedMonth, curr, broker, isYearScoped ? selectedYear : null);
 
       // Class Returns Table (Mês, 12M, ITD), Assets Table & Snapshots
-      renderInvClassReturnsTable(series, selectedMonth, broker, curr);
+      renderInvClassReturnsTable(fullSeries, selectedMonth, broker, curr);
       renderInvAssetsTable();
       renderInvSnapshotsList();
       lucide.createIcons();
@@ -5860,7 +5956,7 @@
       }
     }
 
-    function renderInvMonthlyHistory(series, selectedMonth, curr = 'BRL', broker = 'ALL') {
+    function renderInvMonthlyHistory(series, selectedMonth, curr = 'BRL', broker = 'ALL', yearLabel = null) {
       const tbody = document.getElementById('inv-monthly-history-tbody');
       if (!tbody) return;
       if (!series.length) {
@@ -5925,7 +6021,7 @@
 
       const totalRowHtml = `
         <tr class="bg-[#040d09]/90 border-t-2 border-emerald-600/40">
-          <td class="py-3 px-3 font-bold text-white whitespace-nowrap">Acumulado (${series.length} ${series.length === 1 ? 'mês' : 'meses'})</td>
+          <td class="py-3 px-3 font-bold text-white whitespace-nowrap">Acumulado${yearLabel ? ' ' + yearLabel : ''} (${series.length} ${series.length === 1 ? 'mês' : 'meses'})</td>
           <td class="py-3 px-3 text-right font-bold text-white whitespace-nowrap">
             <div>${fmtM(last.netTotal)}</div>
             ${broker === 'Avenue' ? `<div class="text-[10px] font-semibold ${curr === 'BRL' ? 'text-[#e6c975]' : 'text-emerald-300'}">${curr === 'BRL' ? formatUSD(getBrokerDataForMonth(last.month, 'Avenue', 'USD').netTotal) : formatBRL(getBrokerDataForMonth(last.month, 'Avenue', 'BRL').netTotal)}</div>` : ''}
