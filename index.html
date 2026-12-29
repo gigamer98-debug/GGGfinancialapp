@@ -4295,27 +4295,27 @@
         }
 
         // Section transitions
-        if (/^ACOES(\s|$)/.test(norm)) {
+        if (/^(?:[•\-–—|>\s]*)ACOES(?:\s+POSICAO|\s+R\$|\s*$)/.test(norm)) {
           section = 'ACOES';
           const mVals = extractClearMoneyValues(text);
           if (mVals.length) byMarket.ACOES = { net: mVals[mVals.length - 1], gross: mVals[mVals.length - 1] };
           continue;
         }
-        if (/^ATIVO\s+QTD\.?\s*DISPONIVEL/.test(norm) && /GARANTIA/.test(norm)) {
+        if (/ATIVO\s*QTD\.?\s*DISPONIVEL/.test(norm) && /GARANTIA/.test(norm)) {
           section = 'ACOES';
           continue;
         }
-        if (/^FUNDOS\s+IMOBILIARIOS(\s|$)/.test(norm)) {
+        if (/^(?:[•\-–—|>\s]*)FUNDOS\s*IMOBILIARIOS(?:\s+POSICAO|\s+R\$|\s*$)/.test(norm)) {
           section = 'FIIS';
           const mVals = extractClearMoneyValues(text);
           if (mVals.length) byMarket.FIIS = { net: mVals[mVals.length - 1], gross: mVals[mVals.length - 1] };
           continue;
         }
-        if (/^ATIVO\s+QTD\.?\s*DISPONIVEL/.test(norm) && !/GARANTIA/.test(norm)) {
+        if (/ATIVO\s*QTD\.?\s*DISPONIVEL/.test(norm) && !/GARANTIA/.test(norm)) {
           section = 'FIIS';
           continue;
         }
-        if (/^PROVENTOS(\s|$)/.test(norm)) {
+        if (/^(?:[•\-–—|>\s]*)PROVENTOS(?:\s+POSICAO|\s+R\$|\s*$)/.test(norm)) {
           section = 'PROVENTOS';
           const mVals = extractClearMoneyValues(text);
           if (mVals.length) {
@@ -4324,11 +4324,11 @@
           }
           continue;
         }
-        if (/^ATIVO\s+INDEXADOR\s+DATA/.test(norm)) {
+        if (/ATIVO\s*INDEXADOR\s*DATA/.test(norm)) {
           section = 'PROVENTOS';
           continue;
         }
-        if (/^SALDO\s+PROJETADO(\s|$)/.test(norm)) {
+        if (/^(?:[•\-–—|>\s]*)SALDO\s*PROJETADO(?:\s+POSICAO|\s+R\$|\s*$)/.test(norm)) {
           section = 'SALDO';
           const mVals = extractClearMoneyValues(text);
           if (mVals.length) {
@@ -4564,7 +4564,8 @@
           totalBrl: totalProventos,
           items: proventosItems
         } : null,
-        assets
+        assets,
+        debugLines: normLines.slice(0, 140).map(l => `[P${l.page}] ${l.text}`)
       };
     }
 
@@ -4587,12 +4588,14 @@
         const lines = await extractPdfLines(pdf);
         const headRaw = lines.filter(l => l.page <= 2).map(l => l.raw || l.text).join(' ');
         const fullNorm = normalizeText(lines.map(l => (l.raw || l.text || '').replace(/\u00a0/g, ' ')).join(' '));
+        const fnNorm = normalizeText(file.name);
 
         const isAvenue = /AVENUE/i.test(headRaw) && /(PORTFOLIO\s+SUMMARY|AVENUE\s+ACCOUNT\s+NUMBER|AVENUE\s+SECURITIES)/i.test(headRaw);
-        const isClear = !isAvenue &&
-          /(CLEAR\s*CTVM|CLEAR\s*CORRETORA)/.test(fullNorm) &&
-          /POSICAO\s*CONSOLIDADA/.test(fullNorm) &&
-          /POSICAO\s*DETALHADA\s*DOS\s*ATIVOS/.test(fullNorm);
+        const isClear = !isAvenue && (
+          /(CLEAR\s*CTVM|CLEAR\s*CORRETORA)/.test(fullNorm) ||
+          /POSICAO\s*DETALHADA\s*DOS\s*ATIVOS/.test(fullNorm) ||
+          (/POSICAO\s*CONSOLIDADA/.test(fullNorm) && (/SALDO\s*TOTAL\s*PROJETADO/.test(fullNorm) || /ULTIMA\s*COTACAO/.test(fullNorm) || /\bCLEAR\b/.test(fullNorm) || /\bCLEAR\b/.test(fnNorm)))
+        );
 
         let parsed;
         if (isAvenue) {
@@ -4607,6 +4610,7 @@
           parsed = await parseBtgInvestmentPdf(buffer, file.name);
           parsed.currency = 'BRL';
           parsed.fxRate = 1;
+          parsed.debugLines = lines.slice(0, 120).map(l => `[P${l.page}] ${l.text}`);
         }
         pendingInvImport = parsed;
         openInvPreviewModal();
@@ -4659,23 +4663,21 @@
 
     function copyRfDebugLines() {
       if (!pendingInvImport) return;
-      const rfAssets = pendingInvImport.assets.filter(a => a.assetClass === 'Renda Fixa')
-        .map(a => `${a.id} | ${a.name} | gross=${a.grossValue} | ir=${a.ir} | iof=${a.iof} | net=${a.netValue}`);
+      const linesOut = pendingInvImport.debugLines && pendingInvImport.debugLines.length
+        ? pendingInvImport.debugLines
+        : (pendingInvImport.rfDebugLines || []);
       const report = [
-        '=== RENDA FIXA PARSED ===',
-        ...rfAssets,
-        '',
-        '=== RENDA FIXA RAW LINES ===',
-        ...(pendingInvImport.rfDebugLines || [])
+        `=== PDF DIAGNOSTIC (${pendingInvImport.broker} | ${pendingInvImport.fileName} | month=${pendingInvImport.month} | assets=${pendingInvImport.assets.length}) ===`,
+        ...linesOut
       ].join('\n');
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(report).then(() => {
-          showToast('Diagnóstico de Renda Fixa copiado! Cole no chat para ajuste exato.', 'success');
+          showToast('Diagnóstico do PDF copiado! Cole no chat para ajuste exato.', 'success');
         }).catch(() => {
-          prompt('Copie o diagnóstico de Renda Fixa:', report);
+          prompt('Copie o diagnóstico do PDF:', report);
         });
       } else {
-        prompt('Copie o diagnóstico de Renda Fixa:', report);
+        prompt('Copie o diagnóstico do PDF:', report);
       }
     }
 
@@ -4780,7 +4782,7 @@
           <div class="bg-[#040d09] border ${isClose ? 'border-emerald-500/40' : 'border-amber-500/40'} rounded-xl p-3.5">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] uppercase text-slate-400 font-medium">Validação Cruzada</span>
-              ${!isClose && !isClearBroker ? `<button type="button" onclick="copyRfDebugLines()" class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">Copiar diagnóstico RF</button>` : ''}
+              ${(!isClose || displayAssets.length === 0) ? `<button type="button" onclick="copyRfDebugLines()" class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">Copiar diagnóstico PDF</button>` : ''}
             </div>
             <p class="text-lg font-bold mt-1 ${isClose ? 'text-emerald-400' : 'text-amber-300'}">${isClose ? 'Conferido' : (diffNet > 0 ? '+' : '') + formatBRL(diffNet)}</p>
             <p class="text-[11px] text-slate-400">${isClose ? (isClearBroker ? 'Soma bate com o Patrimônio Total do PDF' : 'Soma dos ativos bate com o Sumário') : 'Diferença entre ativos lidos e PDF'}</p>
