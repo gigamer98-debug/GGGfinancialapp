@@ -1416,13 +1416,26 @@
           } else {
             state._migratedNovViagensV1 = true;
           }
+          if (!parsed._migratedMayJunViagensV1) {
+            state.transactions.forEach(t => {
+              if (t.type === 'despesa' && t.date && t.date >= '2026-05-30' && t.date <= '2026-06-11') {
+                t.category = 'Viagens';
+                t.manualCategory = true;
+                migrated = true;
+              }
+            });
+            state._migratedMayJunViagensV1 = true;
+            migrated = true;
+          } else {
+            state._migratedMayJunViagensV1 = true;
+          }
           if (migrated) saveState();
           return;
         }
       } catch (e) {
         console.error('Erro ao ler localStorage:', e);
       }
-      state = { transactions: [], rules: getDefaultRules(), uploads: [], _migratedCategoriesV1: true, _migratedPixRecebidoV1: true, _migratedNovViagensV1: true };
+      state = { transactions: [], rules: getDefaultRules(), uploads: [], _migratedCategoriesV1: true, _migratedPixRecebidoV1: true, _migratedNovViagensV1: true, _migratedMayJunViagensV1: true };
       saveState();
     }
 
