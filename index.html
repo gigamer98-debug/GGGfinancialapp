@@ -690,6 +690,113 @@
           </div>
         </div>
 
+        <!-- MIDDLE MODULE: LEITOR UNIVERSAL ADAPTÁVEL (MULTI-BANCOS BETA) -->
+        <div id="universal-import-module" class="bg-[#081812] border border-[#c9a84c]/35 rounded-2xl p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#122b20]">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-[#c9a84c]/15 border border-[#c9a84c]/40 text-[#e6c975] flex items-center justify-center shrink-0">
+                <i data-lucide="wand-2" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">Leitor Universal Adaptável (Outros Bancos)</h3>
+                <p class="text-[11px] text-slate-400">Nubank, C6, Inter, Santander, Bradesco, XP ou qualquer outro banco — sem alterar seus leitores do Itaú/BTG.</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-[#c9a84c]/15 text-[#e6c975] border border-[#c9a84c]/35 text-[10px] font-semibold uppercase tracking-wide shrink-0">Beta • Adaptável</span>
+          </div>
+
+          <div id="univ-dropzone" class="border-2 border-dashed border-[#c9a84c]/45 hover:border-[#e6c975] bg-[#040d09]/60 rounded-2xl p-7 text-center transition cursor-pointer">
+            <input type="file" id="univ-file-input" class="hidden" accept=".csv,.xls,.xlsx,.ofx,.pdf" />
+            <div class="w-11 h-11 rounded-2xl bg-[#c9a84c]/15 text-[#e6c975] flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="sparkles" class="w-5 h-5"></i>
+            </div>
+            <p class="text-sm font-semibold text-white">Arraste qualquer extrato (Nubank, C6, etc.) aqui, ou clique</p>
+            <p class="text-xs text-slate-400 mt-1">Suporta <span class="text-slate-200 font-medium">.CSV, .XLS, .XLSX, .OFX</span> (mapeador automático) e <span class="text-[#e6c975] font-medium">.PDF</span> (leitura adaptável com IA Gemini).</p>
+          </div>
+
+          <!-- Status Bar (Loading / Error / Info) -->
+          <div id="univ-status-bar" class="hidden rounded-xl px-4 py-3 text-xs border flex items-center justify-between gap-3"></div>
+
+          <!-- Adaptive Visual Column Mapper (for CSV / XLS / XLSX) -->
+          <div id="univ-mapper-panel" class="hidden space-y-4 pt-3 border-t border-[#122b20]">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-semibold text-white">Mapeamento Adaptável: <span id="univ-file-label" class="text-[#e6c975]"></span></h4>
+                <p id="univ-saved-badge" class="text-[11px] text-slate-400 mt-0.5">Colunas detectadas automaticamente — ajuste se precisar e clique em Enviar para Pré-visualização.</p>
+              </div>
+              <button type="button" onclick="closeUniversalMapper()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition">Fechar</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Banco / Origem</label>
+                <input id="univ-origin-input" type="text" oninput="renderUniversalMapperPreview()" placeholder="Ex: Cartão Nubank, C6 Bank" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Regra de Sinal (Tipo)</label>
+                <select id="univ-sign-mode" onchange="renderUniversalMapperPreview()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400">
+                  <option value="card_pos_expense">Cartão (+ = Gasto, − = Estorno/Pag.)</option>
+                  <option value="bank_neg_expense">Conta Corrente (− = Gasto, + = Entrada)</option>
+                  <option value="all_expense">Tudo como Despesa</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Competência (Opcional)</label>
+                <input id="univ-billing-month" type="month" onchange="renderUniversalMapperPreview()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Linha do Cabeçalho</label>
+                <select id="univ-header-row" onchange="onUniversalHeaderRowChange()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400"></select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Coluna de Data</label>
+                <select id="univ-col-date" onchange="renderUniversalMapperPreview()" class="w-full bg-[#040d09] border border-emerald-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Coluna de Descrição</label>
+                <select id="univ-col-desc" onchange="renderUniversalMapperPreview()" class="w-full bg-[#040d09] border border-emerald-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Coluna de Valor (R$)</label>
+                <select id="univ-col-amount" onchange="renderUniversalMapperPreview()" class="w-full bg-[#040d09] border border-emerald-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+              </div>
+            </div>
+
+            <!-- Live Sample Preview -->
+            <div class="space-y-2">
+              <div id="univ-preview-stats" class="flex flex-wrap items-center gap-2 text-[11px]"></div>
+              <div class="overflow-x-auto border border-[#122b20] rounded-xl">
+                <table class="w-full text-xs text-left">
+                  <thead class="text-[11px] text-slate-400 bg-[#040d09]">
+                    <tr>
+                      <th class="py-2 px-3">Data</th>
+                      <th class="py-2 px-3">Descrição</th>
+                      <th class="py-2 px-3">Tipo</th>
+                      <th class="py-2 px-3">Categoria Auto</th>
+                      <th class="py-2 px-3 text-right">Valor</th>
+                    </tr>
+                  </thead>
+                  <tbody id="univ-preview-tbody" class="divide-y divide-[#122b20]"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                <input id="univ-remember-mapping" type="checkbox" checked class="rounded border-emerald-600/50 bg-[#040d09] text-emerald-500 focus:ring-emerald-500" />
+                <span>Lembrar este mapeamento para próximos arquivos desse banco</span>
+              </label>
+              <button type="button" onclick="confirmUniversalMapperToPreview()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#006039] to-[#008550] hover:brightness-110 text-white text-xs font-semibold transition shadow-lg shadow-emerald-900/40">
+                <i data-lucide="arrow-right-circle" class="w-4 h-4"></i>
+                Enviar para Pré-visualização de Importação
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- BOTTOM MODULE: EXTRATOS DE INVESTIMENTOS -->
         <div class="bg-[#081812] border border-emerald-600/35 rounded-2xl p-6 space-y-5">
           <div class="flex items-center justify-between gap-3 pb-3 border-b border-[#122b20]">
@@ -7098,6 +7205,26 @@
         if (e.dataTransfer.files.length) handleFilesUpload(e.dataTransfer.files);
       });
 
+      // Universal Adaptive Dropzone (Multi-Bancos Beta)
+      const univDropzone = document.getElementById('univ-dropzone');
+      const univFileInput = document.getElementById('univ-file-input');
+      if (univDropzone && univFileInput) {
+        univDropzone.addEventListener('click', () => univFileInput.click());
+        univFileInput.addEventListener('change', e => handleUniversalFileUpload(e.target.files));
+        univDropzone.addEventListener('dragover', e => {
+          e.preventDefault();
+          univDropzone.classList.add('border-[#e6c975]', 'bg-[#c9a84c]/10');
+        });
+        univDropzone.addEventListener('dragleave', () => {
+          univDropzone.classList.remove('border-[#e6c975]', 'bg-[#c9a84c]/10');
+        });
+        univDropzone.addEventListener('drop', e => {
+          e.preventDefault();
+          univDropzone.classList.remove('border-[#e6c975]', 'bg-[#c9a84c]/10');
+          if (e.dataTransfer.files.length) handleUniversalFileUpload(e.dataTransfer.files);
+        });
+      }
+
       // =========================================================================
       // AI CATEGORIZATION ENGINE (GEMINI API + GOOGLE SEARCH GROUNDING)
       // =========================================================================
@@ -7668,15 +7795,61 @@
     const SUPABASE_URL = 'https://rzfduynjqqcbalcymkgh.supabase.co';
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Vo5dbKASfdJmXdvxPBzStQ_GzW53oGc';
     const LOCAL_EDIT_TS_KEY = 'finpulse_last_local_edit_v1';
+    const LOCAL_OWNER_KEY = 'finpulse_local_owner_uid_v1';
 
     let supabaseClient = null;
     let currentCloudUser = null;
     let currentAuthMode = 'login';
     let currentWelcomeAuthMode = 'login';
     let isApplyingCloudPull = false;
+    let suppressAuthStateSync = false;
     let cloudSyncTimer = null;
     let lastCloudSyncAt = null;
     const WELCOME_SKIP_KEY = 'ggg_skip_welcome_auth';
+
+    function resetLocalWorkspaceForUser(newUserId = null) {
+      if (cloudSyncTimer) { clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
+      isApplyingCloudPull = true;
+      try {
+        state = {
+          transactions: [],
+          rules: getDefaultRules(),
+          uploads: [],
+          _migratedCategoriesV1: true,
+          _migratedPixRecebidoV1: true,
+          _migratedNovViagensV1: true,
+          _migratedMayJunViagensV1: true
+        };
+        invState = { snapshots: {} };
+        pendingBatches = [];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(INV_STORAGE_KEY, JSON.stringify(invState));
+        localStorage.removeItem(LOCAL_EDIT_TS_KEY);
+        if (newUserId) localStorage.setItem(LOCAL_OWNER_KEY, newUserId);
+        else localStorage.removeItem(LOCAL_OWNER_KEY);
+
+        populateDashboardMonths();
+        populateTransactionFilters();
+        populateInvMonths();
+        if (currentTab === 'dashboard') renderDashboard();
+        if (currentTab === 'transactions') renderTransactions();
+        if (currentTab === 'import') { renderUploadHistory(); renderInvSnapshotsList(); renderRules(); }
+        if (currentTab === 'investments') renderInvestmentsDashboard();
+        refreshAuthModalUI();
+      } finally {
+        isApplyingCloudPull = false;
+      }
+    }
+
+    function ensureLocalIsolationForUser(user, isBrandNewSignup = false) {
+      if (!user || !user.id) return;
+      const storedOwner = (() => { try { return localStorage.getItem(LOCAL_OWNER_KEY); } catch { return null; } })();
+      if (isBrandNewSignup || (storedOwner && storedOwner !== user.id)) {
+        resetLocalWorkspaceForUser(user.id);
+      } else {
+        try { localStorage.setItem(LOCAL_OWNER_KEY, user.id); } catch {}
+      }
+    }
 
     function getUserDisplayName(user) {
       if (!user) return '';
@@ -7768,13 +7941,15 @@
         submitBtn.textContent = currentWelcomeAuthMode === 'login' ? 'Entrando...' : 'Criando conta...';
       }
       try {
+        suppressAuthStateSync = true;
         if (currentWelcomeAuthMode === 'login') {
           const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
           if (error) throw error;
           currentCloudUser = data.user;
+          ensureLocalIsolationForUser(currentCloudUser, false);
           hideWelcomeAuthScreen();
           const first = getUserFirstName(currentCloudUser);
-          showToast(first ? `Bem-vindo de volta, ${first}! Sincronizando...` : 'Login realizado! Sincronizando...', 'success');
+          showToast(first ? `Bem-vindo de volta, ${first}! Carregando seus dados...` : 'Login realizado! Carregando seus dados...', 'success');
           refreshAuthModalUI();
           await syncWithCloud('auto', false);
         } else {
@@ -7786,10 +7961,12 @@
           if (error) throw error;
           if (data.session && data.user) {
             currentCloudUser = data.user;
+            // Brand-new account ALWAYS starts 100% clean (never inherits previous user's browser data!)
+            ensureLocalIsolationForUser(currentCloudUser, true);
             hideWelcomeAuthScreen();
-            showToast(`Bem-vindo, ${fullName.split(/\s+/)[0]}! Conta criada e conectada.`, 'success');
+            showToast(`Bem-vindo, ${fullName.split(/\s+/)[0]}! Sua conta nova foi criada limpa e pronta para uso.`, 'success');
+            updateCloudHeaderUI('synced');
             refreshAuthModalUI();
-            await syncWithCloud('auto', false);
           } else {
             showWelcomeFeedback('Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.', false);
           }
@@ -7797,6 +7974,7 @@
       } catch (err) {
         showWelcomeFeedback(err.message || 'Erro ao autenticar no Supabase.', true);
       } finally {
+        suppressAuthStateSync = false;
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.textContent = currentWelcomeAuthMode === 'login' ? 'Entrar na minha conta' : 'Criar minha conta';
@@ -7838,7 +8016,8 @@
         if (currentCloudUser) {
           hideWelcomeAuthScreen();
           updateCloudHeaderUI('synced');
-          if (event === 'SIGNED_IN' || (event === 'INITIAL_SESSION' && currentCloudUser.id !== prevUserId)) {
+          if (!suppressAuthStateSync && (event === 'SIGNED_IN' || (event === 'INITIAL_SESSION' && currentCloudUser.id !== prevUserId))) {
+            ensureLocalIsolationForUser(currentCloudUser, false);
             await syncWithCloud('auto', true);
           }
         } else {
@@ -7851,6 +8030,10 @@
       supabaseClient.auth.getSession().then(({ data }) => {
         if (data && data.session && data.session.user) {
           currentCloudUser = data.session.user;
+          try {
+            const curOwner = localStorage.getItem(LOCAL_OWNER_KEY);
+            if (!curOwner) localStorage.setItem(LOCAL_OWNER_KEY, currentCloudUser.id);
+          } catch {}
           hideWelcomeAuthScreen();
           updateCloudHeaderUI('synced');
           refreshAuthModalUI();
@@ -8006,12 +8189,14 @@
         submitBtn.textContent = currentAuthMode === 'login' ? 'Entrando...' : 'Criando conta...';
       }
       try {
+        suppressAuthStateSync = true;
         if (currentAuthMode === 'login') {
           const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
           if (error) throw error;
           currentCloudUser = data.user;
+          ensureLocalIsolationForUser(currentCloudUser, false);
           hideWelcomeAuthScreen();
-          showToast('Login realizado! Sincronizando com a nuvem...', 'success');
+          showToast('Login realizado! Carregando seus dados da nuvem...', 'success');
           refreshAuthModalUI();
           await syncWithCloud('auto', false);
           closeAuthModal();
@@ -8024,10 +8209,12 @@
           if (error) throw error;
           if (data.session && data.user) {
             currentCloudUser = data.user;
+            // Brand-new account ALWAYS starts 100% clean (never inherits previous user's browser data!)
+            ensureLocalIsolationForUser(currentCloudUser, true);
             hideWelcomeAuthScreen();
-            showToast(`Bem-vindo, ${fullName.split(/\s+/)[0]}! Enviando seus dados para a nuvem...`, 'success');
+            showToast(`Bem-vindo, ${fullName.split(/\s+/)[0]}! Sua conta nova foi criada limpa e pronta para uso.`, 'success');
+            updateCloudHeaderUI('synced');
             refreshAuthModalUI();
-            await syncWithCloud('auto', false);
             closeAuthModal();
           } else {
             showAuthFeedback('Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.', false);
@@ -8036,6 +8223,7 @@
       } catch (err) {
         showAuthFeedback(err.message || 'Erro ao autenticar no Supabase.', true);
       } finally {
+        suppressAuthStateSync = false;
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.textContent = currentAuthMode === 'login' ? 'Entrar e Sincronizar' : 'Criar Conta Gratuita';
@@ -8049,11 +8237,13 @@
       currentCloudUser = null;
       lastCloudSyncAt = null;
       try { sessionStorage.removeItem(WELCOME_SKIP_KEY); } catch {}
+      // Clear local browser cache on sign-out so the next account on this browser NEVER sees or inherits previous user's data!
+      resetLocalWorkspaceForUser(null);
       updateCloudHeaderUI('logged_out');
       refreshAuthModalUI();
       closeAuthModal();
       showWelcomeAuthScreen('login');
-      showToast('Você saiu da conta. Seus dados continuam salvos localmente neste navegador.', 'info');
+      showToast('Você saiu da conta. Dados da sessão anterior limpos deste navegador (seus dados continuam seguros na nuvem).', 'info');
     }
 
     function markLocalEditAndScheduleCloudSync() {
@@ -8767,6 +8957,9 @@
         }
         lastCloudSyncAt = row.updated_at || new Date().toISOString();
         localStorage.setItem(LOCAL_EDIT_TS_KEY, lastCloudSyncAt);
+        if (currentCloudUser && currentCloudUser.id) {
+          localStorage.setItem(LOCAL_OWNER_KEY, currentCloudUser.id);
+        }
         loadState();
         loadInvState();
         populateDashboardMonths();
@@ -8781,6 +8974,597 @@
       } finally {
         isApplyingCloudPull = false;
       }
+    }
+
+    // =========================================================================
+    // UNIVERSAL ADAPTIVE READER (MULTI-BANCOS BETA: CSV / EXCEL / OFX / PDF IA)
+    // =========================================================================
+    const UNIV_MAPPINGS_STORAGE_KEY = 'finpulse_univ_mappings_v1';
+    let univState = {
+      fileName: '',
+      rows: [],
+      headerRowIdx: 0,
+      headers: [],
+      signature: ''
+    };
+
+    function showUniversalStatus(msg, type = 'info') {
+      const bar = document.getElementById('univ-status-bar');
+      if (!bar) return;
+      const styles = {
+        info: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200',
+        loading: 'bg-[#c9a84c]/10 border-[#c9a84c]/35 text-[#f3df9e]',
+        error: 'bg-rose-500/10 border-rose-500/30 text-rose-200',
+        success: 'bg-emerald-600/20 border-emerald-500/40 text-emerald-200'
+      };
+      bar.className = `rounded-xl px-4 py-3 text-xs border flex items-center justify-between gap-3 ${styles[type] || styles.info}`;
+      bar.innerHTML = `<span>${msg}</span>`;
+      bar.classList.remove('hidden');
+    }
+
+    function hideUniversalStatus() {
+      const bar = document.getElementById('univ-status-bar');
+      if (bar) bar.classList.add('hidden');
+    }
+
+    function closeUniversalMapper() {
+      const panel = document.getElementById('univ-mapper-panel');
+      if (panel) panel.classList.add('hidden');
+      const inp = document.getElementById('univ-file-input');
+      if (inp) inp.value = '';
+    }
+
+    function guessUniversalOrigin(fileName, sampleText = '') {
+      const joined = normalizeText(`${fileName} ${sampleText}`);
+      const isCard = /FATURA|CARTAO|CARD|CREDIT|CREDITO|NUBANK_20\d{2}/.test(joined);
+      if (/NUBANK|\bNU[\s_-]|NU_/.test(joined)) return isCard ? 'Cartão Nubank' : 'Conta Nubank';
+      if (/\bC6\b|C6BANK|C6_/.test(joined)) return isCard ? 'Cartão C6' : 'C6 Bank';
+      if (/\bINTER\b|BANCO INTER/.test(joined)) return isCard ? 'Cartão Inter' : 'Banco Inter';
+      if (/SANTANDER/.test(joined)) return isCard ? 'Cartão Santander' : 'Santander';
+      if (/BRADESCO/.test(joined)) return isCard ? 'Cartão Bradesco' : 'Bradesco';
+      if (/\bXP\b|XP INVEST/.test(joined)) return 'Cartão XP';
+      if (/PICPAY/.test(joined)) return 'PicPay';
+      if (/MERCADO\s*PAGO/.test(joined)) return 'Mercado Pago';
+      if (/CAIXA/.test(joined)) return 'Caixa';
+      if (/BANCO DO BRASIL|\bBB\b/.test(joined)) return 'Banco do Brasil';
+      const base = String(fileName || 'Outro Banco').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      return base.slice(0, 28) || 'Outro Banco';
+    }
+
+    function loadSavedUniversalMappings() {
+      try {
+        return JSON.parse(localStorage.getItem(UNIV_MAPPINGS_STORAGE_KEY) || '{}') || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveUniversalMapping(signature, cfg) {
+      if (!signature) return;
+      try {
+        const all = loadSavedUniversalMappings();
+        all[signature] = cfg;
+        localStorage.setItem(UNIV_MAPPINGS_STORAGE_KEY, JSON.stringify(all));
+      } catch {}
+    }
+
+    function classifyUniversalItem(desc, rawAmount, signMode) {
+      const norm = normalizeText(desc);
+      const isPayment = /PAGAMENTO\s+(RECEBIDO|DE\s+FATURA|EFETUADO|CARTAO|DA\s+FATURA)|INCLUSAO\s+DE\s+PAGAMENTO|PGTO\s+FATURA/.test(norm);
+      const isInternalTransf = /TRANSFERENCIA\s+ENTRE\s+CONTAS|APLICACAO\s+RESGATE|RESGATE\s+AUTOMATICO|DINHEIRO\s+GUARDADO|CAIXINHA/.test(norm);
+
+      let type = 'despesa';
+      let amount = Math.abs(rawAmount);
+
+      if (signMode === 'card_pos_expense') {
+        if (rawAmount < 0) {
+          type = isPayment ? 'pagamento_fatura' : 'receita';
+        } else {
+          type = isPayment ? 'pagamento_fatura' : 'despesa';
+        }
+      } else if (signMode === 'bank_neg_expense') {
+        if (isPayment) type = 'pagamento_fatura';
+        else if (isInternalTransf) type = 'transferencia_interna';
+        else type = rawAmount < 0 ? 'despesa' : 'receita';
+      } else {
+        type = isPayment ? 'pagamento_fatura' : 'despesa';
+      }
+
+      const category = categorize(desc, type);
+      return { type, amount, category };
+    }
+
+    function sendUniversalBatchToImportPreview(batch) {
+      if (!batch || !batch.items || !batch.items.length) {
+        showUniversalStatus('Nenhum lançamento válido foi encontrado nesse arquivo.', 'error');
+        return;
+      }
+      computeHashesAndDeduplicate(batch);
+      pendingBatches = [batch];
+      renderImportPreview();
+      showUniversalStatus(`✓ ${batch.items.length} lançamento(s) enviados para a Pré-visualização de Importação logo acima! Confira os totais e clique em "Confirmar Importação".`, 'success');
+      showToast(`Universal: ${batch.processedItems.length} lançamento(s) prontos para confirmar!`, 'success');
+      const prevEl = document.getElementById('import-preview-container');
+      if (prevEl) prevEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function handleUniversalFileUpload(fileList) {
+      const file = (fileList && fileList[0]) || null;
+      if (!file) return;
+      hideUniversalStatus();
+      closeUniversalMapper();
+
+      const lowerName = file.name.toLowerCase();
+      try {
+        if (lowerName.endsWith('.ofx')) {
+          showUniversalStatus(`Lendo arquivo OFX "${file.name}"...`, 'loading');
+          const text = await readFileTextAutoEncoding(file);
+          const batch = parseOfxStatement(text, file.name);
+          sendUniversalBatchToImportPreview(batch);
+        } else if (lowerName.endsWith('.pdf')) {
+          await parseUniversalPdfWithGemini(file);
+        } else if (lowerName.endsWith('.csv') || lowerName.endsWith('.xls') || lowerName.endsWith('.xlsx')) {
+          showUniversalStatus(`Analisando planilha "${file.name}"...`, 'loading');
+          await openUniversalSheetMapper(file);
+        } else {
+          showUniversalStatus('Formato não suportado. Use .CSV, .XLS, .XLSX, .OFX ou .PDF.', 'error');
+        }
+      } catch (err) {
+        console.error('Universal import error:', err);
+        showUniversalStatus(`Erro ao ler "${file.name}": ${err.message || err}`, 'error');
+        showToast(`Erro no Leitor Universal: ${err.message || err}`, 'error');
+      } finally {
+        const inp = document.getElementById('univ-file-input');
+        if (inp) inp.value = '';
+      }
+    }
+
+    async function readFileTextAutoEncoding(file) {
+      const buf = await file.arrayBuffer();
+      let text = new TextDecoder('utf-8').decode(buf);
+      if (text.includes('\uFFFD')) {
+        text = new TextDecoder('windows-1252').decode(buf);
+      }
+      return text;
+    }
+
+    // --- 1. UNIVERSAL OFX PARSER ---
+    function parseOfxStatement(text, fileName) {
+      const orgMatch = text.match(/<ORG>\s*([^<\r\n]+)/i);
+      const acctTypeMatch = text.match(/<ACCTTYPE>\s*([^<\r\n]+)/i) || text.match(/<CCACCTFROM>/i);
+      const isCard = Boolean(text.match(/<CREDITCARDMSGSRSV1>|<CCACCTFROM>/i));
+      const orgName = orgMatch ? orgMatch[1].trim() : '';
+      const origin = guessUniversalOrigin(fileName, `${orgName} ${isCard ? 'CARTAO' : ''}`);
+
+      const blocks = text.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || text.split(/<STMTTRN>/i).slice(1);
+      const items = [];
+      for (const blk of blocks) {
+        const dtRaw = (blk.match(/<DTPOSTED>\s*(\d{8})/i) || [])[1];
+        const amtRaw = (blk.match(/<TRNAMT>\s*([^\r\n<]+)/i) || [])[1];
+        const memoRaw = (blk.match(/<MEMO>\s*([^\r\n<]+)/i) || [])[1] || '';
+        const nameRaw = (blk.match(/<NAME>\s*([^\r\n<]+)/i) || [])[1] || '';
+        if (!dtRaw || !amtRaw) continue;
+        const date = `${dtRaw.slice(0, 4)}-${dtRaw.slice(4, 6)}-${dtRaw.slice(6, 8)}`;
+        const val = parseMoney(amtRaw);
+        const desc = (memoRaw.trim() || nameRaw.trim() || 'Lançamento OFX').replace(/\s+/g, ' ');
+        if (isNaN(val) || val === 0) continue;
+
+        const { type, amount, category } = classifyUniversalItem(desc, val, 'bank_neg_expense');
+        items.push({
+          date,
+          billingMonth: date.slice(0, 7),
+          description: desc,
+          origin,
+          type,
+          category,
+          amount
+        });
+      }
+
+      const predominant = getPredominantMonth(items) || new Date().toISOString().slice(0, 7);
+      return {
+        fileName,
+        formatLabel: `Universal OFX (${origin})`,
+        origin,
+        billingMonth: predominant,
+        isVariableMonth: !isCard,
+        items
+      };
+    }
+
+    // --- 2. UNIVERSAL CSV / EXCEL ADAPTIVE MAPPER ---
+    async function openUniversalSheetMapper(file) {
+      const buffer = await file.arrayBuffer();
+      if (isOle2Encrypted(buffer)) {
+        showUniversalStatus(`"${file.name}" está protegido por senha. Remova a senha no Excel antes de importar.`, 'error');
+        return;
+      }
+
+      let wb;
+      if (file.name.toLowerCase().endsWith('.csv')) {
+        const text = await readFileTextAutoEncoding(file);
+        // Handle Brazilian semicolon-delimited CSV cleanly
+        const firstLines = text.split(/\r?\n/).slice(0, 5).join('\n');
+        const semiCount = (firstLines.match(/;/g) || []).length;
+        const commaCount = (firstLines.match(/,/g) || []).length;
+        wb = XLSX.read(text, { type: 'string', FS: semiCount > commaCount ? ';' : ',' });
+      } else {
+        wb = XLSX.read(buffer, { type: 'array', cellDates: false });
+      }
+
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' })
+        .filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''));
+
+      if (rows.length < 2) {
+        showUniversalStatus(`A planilha "${file.name}" não tem linhas suficientes.`, 'error');
+        return;
+      }
+
+      // Detect likely header row (first 15 rows)
+      let bestHeaderIdx = 0;
+      let bestScore = -1;
+      for (let i = 0; i < Math.min(rows.length, 15); i++) {
+        const r = rows[i];
+        const nonEmpty = r.filter(c => String(c ?? '').trim() !== '').length;
+        if (nonEmpty < 2) continue;
+        const joined = normalizeText(r.join(' | '));
+        let score = nonEmpty;
+        if (/DATA|DATE/.test(joined)) score += 10;
+        if (/DESCR|TITLE|TITULO|HISTORICO|ESTABELECIMENTO|LANCAMENTO|MEMO/.test(joined)) score += 10;
+        if (/VALOR|AMOUNT|PRECO|TOTAL/.test(joined)) score += 10;
+        if (score > bestScore) {
+          bestScore = score;
+          bestHeaderIdx = i;
+        }
+      }
+
+      univState = {
+        fileName: file.name,
+        rows,
+        headerRowIdx: bestHeaderIdx,
+        headers: [],
+        signature: ''
+      };
+
+      const headerSel = document.getElementById('univ-header-row');
+      if (headerSel) {
+        const maxOpts = Math.min(rows.length - 1, 15);
+        headerSel.innerHTML = Array.from({ length: maxOpts }, (_, idx) => {
+          const preview = rows[idx].filter(c => String(c ?? '').trim() !== '').slice(0, 3).join(' • ').slice(0, 42);
+          return `<option value="${idx}" ${idx === bestHeaderIdx ? 'selected' : ''}>Linha ${idx + 1}: ${preview || '(vazia)'}</option>`;
+        }).join('');
+      }
+
+      document.getElementById('univ-file-label').textContent = file.name;
+      populateUniversalColumnSelectors(bestHeaderIdx);
+      hideUniversalStatus();
+      document.getElementById('univ-mapper-panel').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function onUniversalHeaderRowChange() {
+      const idx = parseInt(document.getElementById('univ-header-row')?.value || '0', 10) || 0;
+      univState.headerRowIdx = idx;
+      populateUniversalColumnSelectors(idx);
+    }
+
+    function populateUniversalColumnSelectors(headerIdx) {
+      const headerRow = univState.rows[headerIdx] || [];
+      const maxCols = Math.max(headerRow.length, ...(univState.rows.slice(headerIdx + 1, headerIdx + 10).map(r => r.length)));
+      const headers = Array.from({ length: maxCols }, (_, i) => {
+        const h = String(headerRow[i] ?? '').trim();
+        return h || `Coluna ${i + 1}`;
+      });
+      univState.headers = headers;
+      const sig = headers.map(h => normalizeText(h)).join('|');
+      univState.signature = sig;
+
+      const optionsHtml = headers.map((h, i) => `<option value="${i}">${h}</option>`).join('');
+      const dateSel = document.getElementById('univ-col-date');
+      const descSel = document.getElementById('univ-col-desc');
+      const amtSel = document.getElementById('univ-col-amount');
+      dateSel.innerHTML = optionsHtml;
+      descSel.innerHTML = optionsHtml;
+      amtSel.innerHTML = optionsHtml;
+
+      const savedAll = loadSavedUniversalMappings();
+      const saved = savedAll[sig];
+      const badgeEl = document.getElementById('univ-saved-badge');
+
+      if (saved && saved.colDate < headers.length && saved.colDesc < headers.length && saved.colAmount < headers.length) {
+        dateSel.value = String(saved.colDate);
+        descSel.value = String(saved.colDesc);
+        amtSel.value = String(saved.colAmount);
+        document.getElementById('univ-origin-input').value = saved.origin || guessUniversalOrigin(univState.fileName, sig);
+        document.getElementById('univ-sign-mode').value = saved.signMode || 'card_pos_expense';
+        if (badgeEl) badgeEl.textContent = `✓ Mapeamento salvo reconhecido automaticamente para "${saved.origin}"!`;
+      } else {
+        // Smart auto-detection of date, description and amount columns
+        let colDate = -1, colDesc = -1, colAmount = -1;
+        headers.forEach((h, i) => {
+          const n = normalizeText(h);
+          if (colDate === -1 && /\b(DATA|DATE|DT)\b|DATA\s+DE\s+COMPRA/.test(n)) colDate = i;
+          if (colDesc === -1 && /(DESCR|TITLE|TITULO|HISTORICO|ESTABELECIMENTO|LANCAMENTO|MEMO|COMPRADOR)/.test(n) && !/CATEGORIA/.test(n)) colDesc = i;
+          if (/VALOR\s*\(EM\s*R\$\)|VALOR\s*R\$/.test(n)) colAmount = i;
+        });
+        if (colAmount === -1) {
+          headers.forEach((h, i) => {
+            const n = normalizeText(h);
+            if (colAmount === -1 && /(VALOR|AMOUNT|PRECO|MONTANTE)/.test(n) && !/US\$|USD|DOLAR|COTACAO/.test(n)) colAmount = i;
+          });
+        }
+
+        // Data-driven fallback if header names were obscure
+        const sampleRows = univState.rows.slice(headerIdx + 1, headerIdx + 20);
+        if (colDate === -1) {
+          for (let c = 0; c < headers.length; c++) {
+            const hits = sampleRows.filter(r => parseExcelDate(r[c])).length;
+            if (hits >= Math.max(1, Math.floor(sampleRows.length * 0.4))) { colDate = c; break; }
+          }
+        }
+        if (colAmount === -1) {
+          for (let c = headers.length - 1; c >= 0; c--) {
+            if (c === colDate) continue;
+            const hits = sampleRows.filter(r => !isNaN(parseMoney(r[c]))).length;
+            if (hits >= Math.max(1, Math.floor(sampleRows.length * 0.4))) { colAmount = c; break; }
+          }
+        }
+        if (colDesc === -1) {
+          let bestLen = -1;
+          for (let c = 0; c < headers.length; c++) {
+            if (c === colDate || c === colAmount) continue;
+            const avgLen = sampleRows.reduce((s, r) => s + String(r[c] ?? '').trim().length, 0) / Math.max(1, sampleRows.length);
+            if (avgLen > bestLen) { bestLen = avgLen; colDesc = c; }
+          }
+        }
+
+        dateSel.value = String(Math.max(0, colDate));
+        descSel.value = String(Math.max(0, colDesc));
+        amtSel.value = String(Math.max(0, colAmount));
+
+        // Guess origin & sign mode from headers + values
+        const headerJoined = normalizeText(headers.join(' '));
+        const guessedOrigin = guessUniversalOrigin(univState.fileName, headerJoined);
+        document.getElementById('univ-origin-input').value = guessedOrigin;
+
+        const amtValues = sampleRows.map(r => parseMoney(r[Math.max(0, colAmount)])).filter(v => !isNaN(v) && v !== 0);
+        const posCount = amtValues.filter(v => v > 0).length;
+        const negCount = amtValues.filter(v => v < 0).length;
+        const looksLikeCard = /CARTAO|FATURA|TITLE|PARCELA|FINAL DO CARTAO|NUBANK_20\d{2}/.test(normalizeText(`${univState.fileName} ${headerJoined} ${guessedOrigin}`));
+        document.getElementById('univ-sign-mode').value = (looksLikeCard || posCount > negCount * 1.5) ? 'card_pos_expense' : 'bank_neg_expense';
+        if (badgeEl) badgeEl.textContent = 'Colunas detectadas automaticamente — confira a prévia abaixo e ajuste se precisar.';
+      }
+
+      // Auto-guess billing month from filename (e.g. nubank-2026-11.csv)
+      const ymMatch = univState.fileName.match(/(20\d{2})[-_](\d{2})/);
+      document.getElementById('univ-billing-month').value = ymMatch ? `${ymMatch[1]}-${ymMatch[2]}` : '';
+
+      renderUniversalMapperPreview();
+    }
+
+    function extractUniversalMappedItems() {
+      const colDate = parseInt(document.getElementById('univ-col-date')?.value || '0', 10);
+      const colDesc = parseInt(document.getElementById('univ-col-desc')?.value || '0', 10);
+      const colAmount = parseInt(document.getElementById('univ-col-amount')?.value || '0', 10);
+      const origin = (document.getElementById('univ-origin-input')?.value || '').trim() || 'Outro Banco';
+      const signMode = document.getElementById('univ-sign-mode')?.value || 'card_pos_expense';
+      const fixedMonth = (document.getElementById('univ-billing-month')?.value || '').trim();
+
+      const items = [];
+      let skipped = 0;
+      for (let i = univState.headerRowIdx + 1; i < univState.rows.length; i++) {
+        const r = univState.rows[i] || [];
+        const date = parseExcelDate(r[colDate]);
+        const desc = String(r[colDesc] ?? '').trim().replace(/\s+/g, ' ');
+        const rawAmt = parseMoney(r[colAmount]);
+        if (!date || !desc || isNaN(rawAmt) || rawAmt === 0) {
+          skipped++;
+          continue;
+        }
+        const { type, amount, category } = classifyUniversalItem(desc, rawAmt, signMode);
+        items.push({
+          date,
+          billingMonth: fixedMonth || date.slice(0, 7),
+          description: desc,
+          origin,
+          type,
+          category,
+          amount
+        });
+      }
+      return { items, skipped, origin, signMode, fixedMonth, colDate, colDesc, colAmount };
+    }
+
+    function renderUniversalMapperPreview() {
+      const { items, skipped } = extractUniversalMappedItems();
+      const statsEl = document.getElementById('univ-preview-stats');
+      const tbody = document.getElementById('univ-preview-tbody');
+      if (!statsEl || !tbody) return;
+
+      const desp = items.filter(i => i.type === 'despesa');
+      const rec = items.filter(i => i.type === 'receita');
+      const sumDesp = desp.reduce((s, i) => s + i.amount, 0);
+      const sumRec = rec.reduce((s, i) => s + i.amount, 0);
+
+      statsEl.innerHTML = `
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 font-semibold">${items.length} lançamentos lidos</span>
+        <span class="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-300">${desp.length} despesas (${formatBRL(sumDesp)})</span>
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-300">${rec.length} entradas (${formatBRL(sumRec)})</span>
+        ${skipped ? `<span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400">${skipped} linhas ignoradas</span>` : ''}
+      `;
+
+      if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-500">Nenhum lançamento válido com essas colunas. Tente trocar a Linha do Cabeçalho ou as colunas acima.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.slice(0, 8).map(it => `
+        <tr class="hover:bg-[#040d09]/40">
+          <td class="py-2 px-3 text-slate-300 whitespace-nowrap">${formatDateBR(it.date)}</td>
+          <td class="py-2 px-3 text-white truncate max-w-[260px]">${it.description}</td>
+          <td class="py-2 px-3 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${it.type === 'despesa' ? 'bg-rose-500/15 text-rose-300' : (it.type === 'receita' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300')}">${it.type}</span>
+          </td>
+          <td class="py-2 px-3 text-slate-300 whitespace-nowrap">${it.category}</td>
+          <td class="py-2 px-3 text-right font-semibold whitespace-nowrap ${it.type === 'despesa' ? 'text-rose-400' : 'text-emerald-400'}">${formatBRL(it.amount)}</td>
+        </tr>
+      `).join('') + (items.length > 8 ? `<tr><td colspan="5" class="py-2 px-3 text-center text-[11px] text-slate-500">... e mais ${items.length - 8} lançamento(s)</td></tr>` : '');
+    }
+
+    function confirmUniversalMapperToPreview() {
+      const res = extractUniversalMappedItems();
+      if (!res.items.length) {
+        showToast('Ajuste as colunas até aparecerem lançamentos válidos na prévia.', 'warning');
+        return;
+      }
+      if (document.getElementById('univ-remember-mapping')?.checked) {
+        saveUniversalMapping(univState.signature, {
+          colDate: res.colDate,
+          colDesc: res.colDesc,
+          colAmount: res.colAmount,
+          origin: res.origin,
+          signMode: res.signMode
+        });
+      }
+      const billingMonth = res.fixedMonth || getPredominantMonth(res.items) || new Date().toISOString().slice(0, 7);
+      const batch = {
+        fileName: univState.fileName,
+        formatLabel: `Universal (${res.origin})`,
+        origin: res.origin,
+        billingMonth,
+        isVariableMonth: !res.fixedMonth && res.signMode === 'bank_neg_expense',
+        items: res.items
+      };
+      closeUniversalMapper();
+      sendUniversalBatchToImportPreview(batch);
+    }
+
+    // --- 3. UNIVERSAL PDF READER VIA GEMINI FLASH ---
+    async function parseUniversalPdfWithGemini(file) {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        showUniversalStatus('Para ler PDFs de qualquer banco automaticamente, cole sua chave gratuita do Google AI Studio no card "IA de Categorização (Gemini)" logo abaixo (ou suba o extrato em .CSV/.XLSX/.OFX, que funciona 100% offline!).', 'error');
+        return;
+      }
+      if (!window.pdfjsLib) {
+        showUniversalStatus('Biblioteca PDF.js não carregou. Recarregue a página.', 'error');
+        return;
+      }
+
+      showUniversalStatus(`Extraindo texto do PDF "${file.name}"...`, 'loading');
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      const lines = await extractPdfLines(pdf);
+      if (!lines.length) {
+        showUniversalStatus('Não foi possível extrair texto desse PDF (ele pode ser uma imagem escaneada). Tente exportar em CSV/Excel ou PDF nativo do app do banco.', 'error');
+        return;
+      }
+
+      const models = await discoverGeminiModels(apiKey);
+      const model = models[0] || 'gemini-2.5-flash';
+      const CHUNK_LINES = 140;
+      const totalChunks = Math.ceil(lines.length / CHUNK_LINES);
+      let detectedBank = guessUniversalOrigin(file.name, lines.slice(0, 30).map(l => l.text).join(' '));
+      let detectedDocType = /FATURA|CARTAO|VENCIMENTO/i.test(lines.slice(0, 40).map(l => l.text).join(' ')) ? 'cartao' : 'conta';
+      let detectedBillingMonth = null;
+      const allExtracted = [];
+
+      for (let c = 0; c < totalChunks; c++) {
+        showUniversalStatus(`Lendo PDF com ${model} (bloco ${c + 1}/${totalChunks})...`, 'loading');
+        const sliceText = lines.slice(c * CHUNK_LINES, (c + 1) * CHUNK_LINES).map(l => l.text).join('\n');
+
+        const prompt = `Você é um extrator rigoroso de extratos bancários e faturas de cartão brasileiros (Nubank, C6, Inter, Itaú, BTG, Bradesco, Santander, XP, etc.).
+Extraia TODOS os lançamentos individuais do trecho abaixo e devolva APENAS um JSON válido com esta estrutura exata:
+{
+  "bankName": "Nome curto da origem, ex: Cartão Nubank, Conta Nubank, Cartão C6, C6 Bank",
+  "documentType": "cartao" ou "conta",
+  "billingMonth": "YYYY-MM" (mês da fatura ou predominante, se visível, senão null),
+  "items": [
+    {
+      "date": "YYYY-MM-DD",
+      "description": "Descrição limpa do estabelecimento/lançamento",
+      "amount": 123.45,
+      "type": "despesa" | "receita" | "pagamento_fatura" | "transferencia_interna"
+    }
+  ]
+}
+
+REGRAS CRÍTICAS:
+- "amount" deve ser SEMPRE um número positivo (sem R$, sem sinal negativo).
+- NÃO inclua linhas de subtotal, total da fatura, saldo anterior, saldo final, limite disponível, juros futuros ou cabeçalhos.
+- Se uma linha tiver data sem ano (ex: "12 NOV"), infira o ano pelo contexto da fatura/extrato.
+- Pagamento da própria fatura = type "pagamento_fatura". Estorno/crédito no cartão = type "receita". Compra/saída = type "despesa".
+- Se não houver lançamentos neste bloco, retorne "items": [].
+
+TEXTO DO PDF (${file.name}, parte ${c + 1}/${totalChunks}):
+${sliceText}`;
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const genConfig = { temperature: 0.05, responseMimeType: 'application/json' };
+        if (/gemini-3/i.test(model)) {
+          genConfig.thinkingConfig = { thinkingLevel: 'minimal' };
+        } else if (/2\.5/i.test(model)) {
+          genConfig.thinkingConfig = { thinkingBudget: 0 };
+        }
+
+        const resp = await fetchWithTimeout(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: genConfig
+          })
+        }, 60000);
+
+        if (!resp.ok) {
+          const errJson = await resp.json().catch(() => ({}));
+          throw new Error(errJson?.error?.message || `HTTP ${resp.status}`);
+        }
+        const data = await resp.json();
+        const rawText = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
+        let cleaned = rawText;
+        const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+        if (fence) cleaned = fence[1].trim();
+        const objStart = cleaned.indexOf('{');
+        const objEnd = cleaned.lastIndexOf('}');
+        if (objStart === -1 || objEnd <= objStart) continue;
+        const parsed = JSON.parse(cleaned.slice(objStart, objEnd + 1));
+
+        if (c === 0) {
+          if (parsed.bankName) detectedBank = String(parsed.bankName).trim();
+          if (parsed.documentType === 'cartao' || parsed.documentType === 'conta') detectedDocType = parsed.documentType;
+          if (parsed.billingMonth && /^\d{4}-\d{2}$/.test(parsed.billingMonth)) detectedBillingMonth = parsed.billingMonth;
+        }
+        for (const it of (parsed.items || [])) {
+          const date = safeIsoDate(it.date);
+          const desc = String(it.description || '').trim();
+          const amt = Math.abs(safeNum(it.amount, 0));
+          if (!date || !desc || amt <= 0) continue;
+          const validTypes = ['despesa', 'receita', 'pagamento_fatura', 'transferencia_interna'];
+          const type = validTypes.includes(it.type) ? it.type : 'despesa';
+          allExtracted.push({
+            date,
+            billingMonth: detectedBillingMonth || date.slice(0, 7),
+            description: desc,
+            origin: detectedBank,
+            type,
+            category: categorize(desc, type),
+            amount: amt
+          });
+        }
+      }
+
+      const finalMonth = detectedBillingMonth || getPredominantMonth(allExtracted) || new Date().toISOString().slice(0, 7);
+      const batch = {
+        fileName: file.name,
+        formatLabel: `Universal IA PDF (${detectedBank})`,
+        origin: detectedBank,
+        billingMonth: finalMonth,
+        isVariableMonth: detectedDocType === 'conta',
+        items: allExtracted
+      };
+      sendUniversalBatchToImportPreview(batch);
     }
   </script>
 </body>
