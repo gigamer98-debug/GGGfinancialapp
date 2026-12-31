@@ -6979,7 +6979,14 @@
       }
     }
 
+    let aiCatAbortController = null;
+
     function closeAiCategorizeModal() {
+      if (aiCatAbortController) {
+        try { aiCatAbortController.abort(); } catch {}
+        aiCatAbortController = null;
+      }
+      aiCatState.running = false;
       const modal = document.getElementById('ai-cat-modal');
       if (modal) {
         modal.classList.add('hidden');
@@ -7044,10 +7051,21 @@
           return score;
         };
         available.sort((a, b) => scoreModel(b) - scoreModel(a));
-        cachedGeminiModels = available.slice(0, 6);
+        cachedGeminiModels = available.slice(0, 3);
         return cachedGeminiModels;
       } catch {
         return fallback;
+      }
+    }
+
+    async function fetchWithTimeout(url, options, timeoutMs) {
+      const ctrl = new AbortController();
+      aiCatAbortController = ctrl;
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
       }
     }
 
@@ -7060,7 +7078,7 @@
       const prompt = [
         'Você é um assistente financeiro brasileiro especialista em extratos bancários e faturas de cartão (Itaú e BTG Pactual, região de São Paulo - SP).',
         `Classifique cada lançamento abaixo em EXATAMENTE UMA das categorias permitidas: [${categoriesList}].`,
-        'Use seu conhecimento e busca na web (se disponível) para identificar nomes truncados (ex: "PAY TATU" = Tatu Bola Bar, "Astro R P E D L Epp" = Astro Rei Panificadora, "PIX QRS ARINELLA BA" = Rede Arinella Postos, "Z.A. DIGITA" = Zona Azul Digital SP, "G1ai101m" = Google One AI).',
+        'Identifique nomes truncados (ex: "PAY TATU" = Tatu Bola Bar, "Astro R P E D L Epp" = Astro Rei Panificadora, "PIX QRS ARINELLA BA" = Rede Arinella Postos, "Z.A. DIGITA" = Zona Azul Digital SP, "G1ai101m" = Google One AI).',
         'Se for pessoa física sem contexto claro, CNPJ numérico ou nome impossível de identificar, mantenha "Outros" com confiança "baixa".',
         userExamples.length ? `Exemplos de como este usuário já categoriza seus gastos:\n${userExamples.join('\n')}` : '',
         'Itens (formato: idx|descricao_original|nome_limpo|valor_total):',
@@ -7086,11 +7104,19 @@
             body.generationConfig.responseMimeType = 'application/json';
           }
 
-          const resp = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-          });
+          let resp;
+          try {
+            // 25s timeout per call so it never hangs indefinitely
+            resp = await fetchWithTimeout(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            }, 25000);
+          } catch (fetchErr) {
+            if (!aiCatState.running) throw new Error('Cancelado pelo usuário.');
+            lastErr = new Error(`${model}${withSearch ? ' (web)' : ''}: tempo limite excedido (25s)`);
+            continue;
+          }
 
           if (!resp.ok) {
             const errJson = await resp.json().catch(() => ({}));
@@ -7103,7 +7129,12 @@
           const json = await resp.json();
           const parts = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) || [];
           const text = parts.map(p => p.text || '').join('\n');
-          return parseGeminiJsonArray(text);
+          try {
+            return parseGeminiJsonArray(text);
+          } catch (parseErr) {
+            lastErr = new Error(`${model}: ${parseErr.message}`);
+            continue;
+          }
         }
       }
       throw lastErr || new Error('Falha ao consultar a API do Gemini.');
@@ -7126,16 +7157,17 @@
       try {
         const useSearch = getGeminiSearchEnabled();
         const userExamples = buildUserHistoryExamples();
-        const chunkSize = 40;
+        const chunkSize = 15;
         const totalChunks = Math.ceil(aiCatState.groups.length / chunkSize);
 
         for (let c = 0; c < totalChunks; c++) {
+          if (!aiCatState.running) return;
           const start = c * chunkSize;
           const batch = aiCatState.groups.slice(start, start + chunkSize);
           if (loadingText) {
             loadingText.textContent = totalChunks > 1
-              ? `Consultando Gemini${useSearch ? ' com busca na Web' : ''} (lote ${c + 1} de ${totalChunks})...`
-              : `Consultando Gemini${useSearch ? ' com busca na Web' : ''} para ${batch.length} estabelecimento(s)...`;
+              ? `Consultando Gemini${useSearch ? ' (com busca Web)' : ''} — lote ${c + 1} de ${totalChunks} (${Math.min(start + batch.length, aiCatState.groups.length)}/${aiCatState.groups.length})...`
+              : `Consultando Gemini${useSearch ? ' (com busca Web)' : ''} para ${batch.length} estabelecimento(s)...`;
           }
           const parsed = await callGeminiBatch(apiKey, batch, userExamples, useSearch);
           if (Array.isArray(parsed)) {
