@@ -7727,11 +7727,21 @@
       return JSON.parse(cleaned.slice(start, end + 1));
     }
 
+    const AI_MERCHANT_CACHE_KEY = 'finpulse_ai_merchant_cache_v1';
     let cachedGeminiModels = null;
+    const geminiSkippedModels = new Set(); // Models that returned 429/404 in this session
+
+    function loadAiMerchantCache() {
+      try { return JSON.parse(localStorage.getItem(AI_MERCHANT_CACHE_KEY) || '{}') || {}; } catch { return {}; }
+    }
+
+    function saveAiMerchantCache(cacheObj) {
+      try { localStorage.setItem(AI_MERCHANT_CACHE_KEY, JSON.stringify(cacheObj)); } catch {}
+    }
 
     async function discoverGeminiModels(apiKey) {
       if (Array.isArray(cachedGeminiModels) && cachedGeminiModels.length) return cachedGeminiModels;
-      const fallback = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-pro'];
+      const fallback = ['gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.8-flash'];
       try {
         const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
         if (!resp.ok) return fallback;
@@ -7741,26 +7751,43 @@
           .map(m => String(m.name || '').replace(/^models\//, ''))
           .filter(name =>
             /^gemini-/i.test(name) &&
-            !/embedding|tts|image|veo|aqa|robotics|computer-use|exp-0|1\.0|1\.5|2\.0-flash-exp/i.test(name)
+            !/embedding|tts|image|veo|aqa|robotics|computer-use|exp-0|1\.0|1\.5|2\.0-flash-exp|audio|live|thinking/i.test(name)
           );
         if (!available.length) return fallback;
-        // Prefer flash models (newest version first), then pro models
+        // Prioritize high-quota, ultra-fast Free Tier models first (2.5-flash-lite -> 2.5-flash -> other flash -> newer preview/pro)
         const scoreModel = (name) => {
+          const n = name.toLowerCase();
           let score = 0;
-          if (/flash/i.test(name)) score += 100;
-          if (/lite/i.test(name)) score -= 5;
-          if (/preview|exp/i.test(name)) score -= 10;
-          if (/latest/i.test(name)) score += 15;
-          const ver = name.match(/gemini-(\d+(?:\.\d+)?)/i);
-          if (ver) score += parseFloat(ver[1]) * 20;
+          if (n.includes('2.5-flash-lite')) score += 220;
+          else if (n.includes('flash-lite')) score += 200;
+          else if (n === 'gemini-2.5-flash' || n === 'gemini-flash-latest') score += 180;
+          else if (n.includes('flash') && !n.includes('preview')) score += 140;
+          else if (n.includes('flash')) score += 110;
+          else score += 40;
+          if (n.includes('preview') || n.includes('exp')) score -= 25;
+          if (n.includes('3.') && !n.includes('lite')) score -= 15; // Free tier often caps 3.x preview at 20 req/day
           return score;
         };
         available.sort((a, b) => scoreModel(b) - scoreModel(a));
-        cachedGeminiModels = available.slice(0, 3);
+        cachedGeminiModels = available.slice(0, 8);
         return cachedGeminiModels;
       } catch {
         return fallback;
       }
+    }
+
+    function buildGeminiGenConfig(model, { useSearch = false, temperature = 0.1, maxOutputTokens = 8192 } = {}) {
+      const cfg = { temperature, maxOutputTokens };
+      if (!useSearch) cfg.responseMimeType = 'application/json';
+      const lower = String(model || '').toLowerCase();
+      if (lower.includes('lite')) {
+        // Flash-Lite is already non-thinking & ultra-fast
+      } else if (lower.includes('gemini-3')) {
+        cfg.thinkingConfig = { thinkingLevel: 'minimal' };
+      } else if (lower.includes('2.5')) {
+        cfg.thinkingConfig = { thinkingBudget: 0 };
+      }
+      return cfg;
     }
 
     async function fetchWithTimeout(url, options, timeoutMs) {
@@ -7774,91 +7801,107 @@
       }
     }
 
-    async function callGeminiBatch(apiKey, batchGroups, userExamples, useSearch) {
-      const categoriesList = AI_EXPENSE_CATEGORIES.join(', ');
-      const itemsText = batchGroups.map((g, idx) =>
-        `${idx}|${g.sampleDesc}|${g.key}|R$ ${g.totalAmount.toFixed(2)} (${g.count}x)`
-      ).join('\n');
-
-      const prompt = [
-        'Você é um assistente financeiro brasileiro especialista em extratos bancários e faturas de cartão (Itaú e BTG Pactual, São Paulo - SP).',
-        `Classifique CADA item abaixo em EXATAMENTE UMA categoria permitida: [${categoriesList}].`,
-        'REGRAS IMPORTANTES:',
-        '- NÃO seja excessivamente conservador: classifique com confiança "alta" ou "media" sempre que o nome indicar claramente o ramo (ex.: "Gurume" / "Kzen" = restaurante japonês -> Alimentação; "Ótica Dax" = ótica -> Compras; "Receita Federal" = imposto -> Moradia & Contas; "Pay4Fun" = jogos/apostas -> Lazer; "PAY TATU" = Tatu Bola Bar -> Lazer; "Astro R P E D L Epp" = padaria -> Alimentação; "ARINELLA" / "AGUA FUNDA" = posto -> Transporte; "Z.A. DIGITA" = Zona Azul -> Transporte).',
-        '- Use "Outros" com confiança "baixa" APENAS para nomes de pessoas físicas sem pista, códigos puramente numéricos ou siglas completamente impossíveis de deduzir.',
-        '- Retorne TODOS os índices de 0 até ' + (batchGroups.length - 1) + ' sem pular nenhum.',
-        userExamples.length ? `Padrões já usados por este usuário:\n${userExamples.slice(0, 20).join('; ')}` : '',
-        'Itens (idx|descricao|limpo|valor):',
-        itemsText,
-        'Retorne SOMENTE um array JSON válido:',
-        '[{"idx":0,"merchant":"Estabelecimento e ramo","category":"Categoria","confidence":"alta|media|baixa"}]'
-      ].filter(Boolean).join('\n');
-
-      const models = await discoverGeminiModels(apiKey);
+    async function callGeminiTextWithFailover(apiKey, prompt, opts = {}) {
+      const { useSearch = false, temperature = 0.1, maxOutputTokens = 8192, onStatus = null, checkCancelled = null } = opts;
+      const allModels = await discoverGeminiModels(apiKey);
+      let candidates = allModels.filter(m => !geminiSkippedModels.has(m));
+      if (!candidates.length) {
+        // If all were marked skipped earlier, allow one fresh pass
+        geminiSkippedModels.clear();
+        candidates = allModels;
+      }
       let lastErr = null;
 
-      for (const model of models) {
-        const attempts = useSearch
-          ? [
-              { withSearch: true, thinkMode: 'minimal' },
-              { withSearch: false, thinkMode: 'zero' },
-              { withSearch: false, thinkMode: 'none' }
-            ]
-          : [
-              { withSearch: false, thinkMode: 'zero' },
-              { withSearch: false, thinkMode: 'minimal' },
-              { withSearch: false, thinkMode: 'none' }
-            ];
+      for (const model of candidates) {
+        if (checkCancelled && checkCancelled()) throw new Error('Cancelado pelo usuário.');
+        if (onStatus) onStatus(model);
 
-        for (const { withSearch, thinkMode } of attempts) {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const genCfg = { temperature: 0.1, maxOutputTokens: 4096 };
-          if (thinkMode === 'zero') genCfg.thinkingConfig = { thinkingBudget: 0 };
-          else if (thinkMode === 'minimal') genCfg.thinkingConfig = { thinkingLevel: 'minimal' };
-          const body = {
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: genCfg
-          };
-          if (withSearch) {
-            body.tools = [{ google_search: {} }];
-          } else {
-            body.generationConfig.responseMimeType = 'application/json';
-          }
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const body = {
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: buildGeminiGenConfig(model, { useSearch, temperature, maxOutputTokens })
+        };
+        if (useSearch) body.tools = [{ google_search: {} }];
 
-          let resp;
-          const timeoutMs = 60000;
+        let resp;
+        try {
+          resp = await fetchWithTimeout(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          }, useSearch ? 55000 : 35000);
+        } catch (fetchErr) {
+          if (checkCancelled && checkCancelled()) throw new Error('Cancelado pelo usuário.');
+          lastErr = new Error(`${model}: tempo limite excedido`);
+          continue; // Try next model immediately
+        }
+
+        // If thinkingConfig or google_search was rejected with 400 on this model, retry ONCE cleanly without extras
+        if (resp.status === 400 && (body.generationConfig.thinkingConfig || body.tools)) {
+          delete body.generationConfig.thinkingConfig;
+          delete body.tools;
+          body.generationConfig.responseMimeType = 'application/json';
           try {
             resp = await fetchWithTimeout(url, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(body)
-            }, timeoutMs);
-          } catch (fetchErr) {
-            if (!aiCatState.running) throw new Error('Cancelado pelo usuário.');
-            lastErr = new Error(`${model}${withSearch ? ' (web)' : ''}: tempo limite excedido (60s)`);
-            continue;
-          }
-
-          if (!resp.ok) {
-            const errJson = await resp.json().catch(() => ({}));
-            const msg = (errJson.error && errJson.error.message) || `HTTP ${resp.status}`;
-            lastErr = new Error(`${model}: ${msg}`);
-            if (resp.status === 401 || resp.status === 403) throw lastErr; // Invalid key, fail fast
-            continue;
-          }
-
-          const json = await resp.json();
-          const parts = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) || [];
-          const text = parts.map(p => p.text || '').join('\n');
-          try {
-            return parseGeminiJsonArray(text);
-          } catch (parseErr) {
-            lastErr = new Error(`${model}: ${parseErr.message}`);
+            }, 35000);
+          } catch {
+            lastErr = new Error(`${model}: tempo limite excedido`);
             continue;
           }
         }
+
+        if (!resp.ok) {
+          const errJson = await resp.json().catch(() => ({}));
+          const msg = (errJson.error && errJson.error.message) || `HTTP ${resp.status}`;
+          lastErr = new Error(`${model}: ${msg}`);
+          if (resp.status === 401 || resp.status === 403) throw lastErr; // Invalid API key
+          if (resp.status === 429 || resp.status === 404 || /quota|rate|not found|no longer available/i.test(msg)) {
+            geminiSkippedModels.add(model); // Immediately skip exhausted/retired model and try next!
+          }
+          continue;
+        }
+
+        const json = await resp.json();
+        const parts = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) || [];
+        const text = parts.map(p => p.text || '').join('\n').trim();
+        if (text) return { text, model };
+        lastErr = new Error(`${model}: resposta vazia`);
       }
-      throw lastErr || new Error('Falha ao consultar a API do Gemini.');
+
+      throw lastErr || new Error('Todos os modelos gratuitos do Gemini atingiram o limite diário. Tente novamente mais tarde ou use outra chave do Google AI Studio.');
+    }
+
+    async function callGeminiBatch(apiKey, batchGroups, userExamples, useSearch, onStatus = null) {
+      const categoriesList = AI_EXPENSE_CATEGORIES.join(', ');
+      const itemsText = batchGroups.map((g, idx) =>
+        `${idx}|${g.sampleDesc}|${g.key}|R$${g.totalAmount.toFixed(0)}`
+      ).join('\n');
+
+      const prompt = [
+        'Você é especialista em finanças pessoais no Brasil (extratos Itaú, BTG, Nubank, C6).',
+        `Classifique CADA item em EXATAMENTE UMA categoria: [${categoriesList}].`,
+        'REGRAS:',
+        '- Classifique com confiança "alta" ou "media" sempre que o nome der pista do ramo (restaurantes/padarias/mercados -> Alimentação; bares/shows/jogos -> Lazer; postos/estacionamento/Zona Azul/Uber -> Transporte; farmácias/academias/clínicas -> Saúde & Academia; lojas/óticas/ecommerce -> Compras; impostos/contas -> Moradia & Contas).',
+        '- Só use "Outros" ("baixa") se for nome de pessoa física sem pista ou código impossível de deduzir.',
+        '- Retorne TODOS os índices de 0 até ' + (batchGroups.length - 1) + '.',
+        userExamples.length ? `Exemplos do usuário: ${userExamples.slice(0, 18).join('; ')}` : '',
+        'Itens (idx|descricao|limpo|valor):',
+        itemsText,
+        'Retorne APENAS array JSON válido:',
+        '[{"idx":0,"merchant":"Nome/ramo curto","category":"Categoria","confidence":"alta|media|baixa"}]'
+      ].filter(Boolean).join('\n');
+
+      const { text, model } = await callGeminiTextWithFailover(apiKey, prompt, {
+        useSearch,
+        temperature: 0.1,
+        maxOutputTokens: 8192,
+        onStatus,
+        checkCancelled: () => !aiCatState.running
+      });
+      return { parsed: parseGeminiJsonArray(text), model };
     }
 
     async function runAiCategorization() {
@@ -7878,22 +7921,44 @@
       try {
         const useSearch = getGeminiSearchEnabled();
         const userExamples = buildUserHistoryExamples();
-        const chunkSize = useSearch ? 12 : 30;
-        const totalChunks = Math.ceil(aiCatState.groups.length / chunkSize);
+        const merchantCache = loadAiMerchantCache();
+
+        // 1. Resolve cached establishments instantly (0ms, 0 API quota!)
+        const uncachedGroups = [];
+        let cacheHits = 0;
+        for (const g of aiCatState.groups) {
+          const hit = merchantCache[g.key];
+          if (hit && AI_EXPENSE_CATEGORIES.includes(hit.category)) {
+            g.merchant = hit.merchant || g.key;
+            g.suggestedCategory = hit.category;
+            g.confidence = hit.confidence || 'alta';
+            g.checked = (g.confidence === 'alta' && g.suggestedCategory !== 'Outros');
+            cacheHits++;
+          } else {
+            uncachedGroups.push(g);
+          }
+        }
+
+        // 2. Send only uncached items in 1 large compact batch (up to 80 per call!)
+        const chunkSize = useSearch ? 20 : 80;
+        const totalChunks = Math.ceil(uncachedGroups.length / chunkSize);
         let succeededChunks = 0;
         let lastBatchErr = null;
+        let usedModelName = '';
 
         for (let c = 0; c < totalChunks; c++) {
           if (!aiCatState.running) return;
           const start = c * chunkSize;
-          const batch = aiCatState.groups.slice(start, start + chunkSize);
-          if (loadingText) {
-            loadingText.textContent = totalChunks > 1
-              ? `Consultando Gemini${useSearch ? ' (Web)' : ' (Modo Rápido)'} — lote ${c + 1} de ${totalChunks} (${Math.min(start + batch.length, aiCatState.groups.length)}/${aiCatState.groups.length})...`
-              : `Consultando Gemini${useSearch ? ' (Web)' : ' (Modo Rápido)'} para ${batch.length} estabelecimento(s)...`;
-          }
+          const batch = uncachedGroups.slice(start, start + chunkSize);
           try {
-            const parsed = await callGeminiBatch(apiKey, batch, userExamples, useSearch);
+            const { parsed, model } = await callGeminiBatch(apiKey, batch, userExamples, useSearch, (activeModel) => {
+              if (loadingText) {
+                loadingText.textContent = totalChunks > 1
+                  ? `Analisando com ${activeModel} — lote ${c + 1}/${totalChunks} (${batch.length} estabelecimentos)...`
+                  : `Analisando ${batch.length} estabelecimento(s) com ${activeModel}...`;
+              }
+            });
+            usedModelName = model;
             if (Array.isArray(parsed)) {
               succeededChunks++;
               for (const row of parsed) {
@@ -7903,10 +7968,14 @@
                   const conf = ['alta', 'media', 'baixa'].includes(String(row.confidence || '').toLowerCase())
                     ? String(row.confidence).toLowerCase()
                     : 'baixa';
-                  batch[idx].merchant = String(row.merchant || '').trim() || 'Não identificado';
+                  const merch = String(row.merchant || '').trim() || 'Não identificado';
+                  batch[idx].merchant = merch;
                   batch[idx].suggestedCategory = cat;
                   batch[idx].confidence = conf;
                   batch[idx].checked = (conf === 'alta' && cat !== 'Outros');
+                  if (cat !== 'Outros' && batch[idx].key) {
+                    merchantCache[batch[idx].key] = { merchant: merch, category: cat, confidence: conf };
+                  }
                 }
               }
             }
@@ -7917,9 +7986,12 @@
           }
         }
 
-        if (succeededChunks === 0 && lastBatchErr) throw lastBatchErr;
-        if (lastBatchErr && succeededChunks > 0) {
-          showToast(`Análise parcial: ${succeededChunks} de ${totalChunks} lotes concluídos.`, 'info');
+        if (succeededChunks > 0) saveAiMerchantCache(merchantCache);
+        if (uncachedGroups.length > 0 && succeededChunks === 0 && cacheHits === 0 && lastBatchErr) throw lastBatchErr;
+        if (cacheHits > 0 && uncachedGroups.length === 0) {
+          showToast(`${cacheHits} estabelecimento(s) classificados instantaneamente pelo cache local (0 cota usada)!`, 'success');
+        } else if (usedModelName) {
+          showToast(`Análise concluída com ${usedModelName}${cacheHits ? ` (+${cacheHits} do cache)` : ''}!`, 'success');
         }
 
         // Sort results: Alta first, then Média, then Baixa, then by value desc
@@ -9880,9 +9952,7 @@
         return;
       }
 
-      const models = await discoverGeminiModels(apiKey);
-      const model = models[0] || 'gemini-2.5-flash';
-      const CHUNK_LINES = 140;
+      const CHUNK_LINES = 160;
       const totalChunks = Math.ceil(lines.length / CHUNK_LINES);
       const pdfHeaderText = lines.slice(0, 40).map(l => l.text).join(' ');
       let detectedDocType = /FATURA|CARTAO|VENCIMENTO/i.test(pdfHeaderText) ? 'cartao' : 'conta';
@@ -9891,7 +9961,6 @@
       const allExtracted = [];
 
       for (let c = 0; c < totalChunks; c++) {
-        showUniversalStatus(`Lendo PDF com ${model} (bloco ${c + 1}/${totalChunks})...`, 'loading');
         const sliceText = lines.slice(c * CHUNK_LINES, (c + 1) * CHUNK_LINES).map(l => l.text).join('\n');
 
         const prompt = `Você é um extrator rigoroso de extratos bancários e faturas de cartão brasileiros (Nubank, C6, Inter, Itaú, BTG, Bradesco, Santander, XP, etc.).
@@ -9921,29 +9990,13 @@ REGRAS CRÍTICAS:
 TEXTO DO PDF (parte ${c + 1}/${totalChunks}):
 ${sliceText}`;
 
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const genConfig = { temperature: 0.05, responseMimeType: 'application/json' };
-        if (/gemini-3/i.test(model)) {
-          genConfig.thinkingConfig = { thinkingLevel: 'minimal' };
-        } else if (/2\.5/i.test(model)) {
-          genConfig.thinkingConfig = { thinkingBudget: 0 };
-        }
+        const { text: rawText } = await callGeminiTextWithFailover(apiKey, prompt, {
+          useSearch: false,
+          temperature: 0.05,
+          maxOutputTokens: 8192,
+          onStatus: (activeModel) => showUniversalStatus(`Lendo PDF com ${activeModel} (bloco ${c + 1}/${totalChunks})...`, 'loading')
+        });
 
-        const resp = await fetchWithTimeout(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: genConfig
-          })
-        }, 60000);
-
-        if (!resp.ok) {
-          const errJson = await resp.json().catch(() => ({}));
-          throw new Error(errJson?.error?.message || `HTTP ${resp.status}`);
-        }
-        const data = await resp.json();
-        const rawText = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
         let cleaned = rawText;
         const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
         if (fence) cleaned = fence[1].trim();
