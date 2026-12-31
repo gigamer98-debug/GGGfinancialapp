@@ -2908,9 +2908,13 @@
       const months = Object.keys(map).sort();
       const incomes = months.map(m => map[m].inc);
       const expenses = months.map(m => map[m].exp);
+      const selectedDashMonth = document.getElementById('dash-month-select')?.value || 'ALL';
+      const hasDashSpotlight = selectedDashMonth !== 'ALL' && months.includes(selectedDashMonth);
 
-      const incGrad = makeBarGradient(ctx, 'rgba(47, 160, 110, 0.95)', 'rgba(0, 96, 57, 0.50)');
-      const expGrad = makeBarGradient(ctx, 'rgba(251, 113, 133, 0.92)', 'rgba(190, 18, 60, 0.48)');
+      const incGradActive = makeBarGradient(ctx, 'rgba(47, 160, 110, 0.96)', 'rgba(0, 96, 57, 0.58)');
+      const incGradDim = makeBarGradient(ctx, 'rgba(47, 160, 110, 0.22)', 'rgba(0, 96, 57, 0.10)');
+      const expGradActive = makeBarGradient(ctx, 'rgba(251, 113, 133, 0.94)', 'rgba(190, 18, 60, 0.56)');
+      const expGradDim = makeBarGradient(ctx, 'rgba(251, 113, 133, 0.22)', 'rgba(190, 18, 60, 0.10)');
 
       charts.monthly = new Chart(ctx, {
         data: {
@@ -2920,9 +2924,9 @@
               type: 'bar',
               label: 'Receitas',
               data: incomes,
-              backgroundColor: incGrad,
+              backgroundColor: months.map(m => (!hasDashSpotlight || m === selectedDashMonth) ? incGradActive : incGradDim),
               hoverBackgroundColor: '#2fa06e',
-              borderColor: 'rgba(146, 209, 181, 0.35)',
+              borderColor: months.map(m => (!hasDashSpotlight || m === selectedDashMonth) ? 'rgba(146, 209, 181, 0.45)' : 'rgba(146, 209, 181, 0.10)'),
               borderWidth: 1,
               borderRadius: 8,
               borderSkipped: false
@@ -2931,9 +2935,9 @@
               type: 'bar',
               label: 'Gastos',
               data: expenses,
-              backgroundColor: expGrad,
+              backgroundColor: months.map(m => (!hasDashSpotlight || m === selectedDashMonth) ? expGradActive : expGradDim),
               hoverBackgroundColor: '#fb7185',
-              borderColor: 'rgba(253, 164, 175, 0.30)',
+              borderColor: months.map(m => (!hasDashSpotlight || m === selectedDashMonth) ? 'rgba(253, 164, 175, 0.40)' : 'rgba(253, 164, 175, 0.10)'),
               borderWidth: 1,
               borderRadius: 8,
               borderSkipped: false
@@ -2943,6 +2947,18 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          onClick: (_, elements) => {
+            if (!elements || !elements.length) return;
+            const clickedMonth = months[elements[0].index];
+            const sel = document.getElementById('dash-month-select');
+            if (sel && clickedMonth) {
+              sel.value = (sel.value === clickedMonth) ? 'ALL' : clickedMonth;
+              renderDashboard();
+            }
+          },
+          onHover: (event, elements) => {
+            if (event?.native?.target) event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+          },
           plugins: {
             legend: {
               labels: {
@@ -2959,7 +2975,17 @@
             x: {
               grid: { display: false },
               border: { display: false },
-              ticks: { color: '#8ea89a', font: { family: "'Plus Jakarta Sans', system-ui, sans-serif", size: 11, weight: '500' } }
+              ticks: {
+                color: (c) => {
+                  if (!hasDashSpotlight) return '#8ea89a';
+                  return months[c.index] === selectedDashMonth ? '#e6c975' : 'rgba(142, 168, 154, 0.42)';
+                },
+                font: (c) => ({
+                  family: "'Plus Jakarta Sans', system-ui, sans-serif",
+                  size: 11,
+                  weight: (!hasDashSpotlight || months[c.index] === selectedDashMonth) ? '700' : '500'
+                })
+              }
             },
             y: {
               border: { display: false },
@@ -6632,16 +6658,21 @@
       const sym = curr === 'USD' ? 'US$ ' : 'R$ ';
 
       const activeClasses = INV_CLASS_ORDER.filter(cls => series.some(s => (s.byClass[cls] || 0) > 0));
+      const selectedMonth = document.getElementById('inv-month-select')?.value || '';
+      const selectedIdx = series.findIndex(s => s.month === selectedMonth);
+      const hasSpotlight = selectedIdx >= 0;
+
       const datasets = activeClasses.map((cls, idx) => {
         const baseHex = INV_CLASS_COLORS[cls] || CHART_COLORS[idx % CHART_COLORS.length];
-        const grad = makeBarGradient(ctx, hexToRgba(baseHex, 0.96), hexToRgba(baseHex, 0.62));
+        const gradLit = makeBarGradient(ctx, hexToRgba(baseHex, 1.0), hexToRgba(baseHex, 0.72));
+        const gradDim = makeBarGradient(ctx, hexToRgba(baseHex, 0.22), hexToRgba(baseHex, 0.11));
         return {
           type: 'bar',
           label: cls,
           data: series.map(s => Number((s.byClass[cls] || 0).toFixed(2))),
-          backgroundColor: grad,
-          hoverBackgroundColor: baseHex,
-          borderColor: 'rgba(4, 13, 9, 0.72)',
+          backgroundColor: series.map((_, mIdx) => (!hasSpotlight || mIdx === selectedIdx) ? gradLit : gradDim),
+          hoverBackgroundColor: hexToRgba(baseHex, 0.88),
+          borderColor: series.map((_, mIdx) => (!hasSpotlight || mIdx === selectedIdx) ? 'rgba(4, 13, 9, 0.82)' : 'rgba(4, 13, 9, 0.35)'),
           borderWidth: 1.5,
           borderRadius: 6,
           barPercentage: 0.72,
@@ -6656,15 +6687,15 @@
         type: 'line',
         label: 'Total Líquido',
         data: series.map(s => Number(s.netTotal.toFixed(2))),
-        borderColor: '#e6c975',
+        borderColor: 'rgba(230, 201, 117, 0.55)',
         backgroundColor: '#e6c975',
-        borderWidth: 2.5,
+        borderWidth: 2,
         tension: 0.35,
-        pointRadius: 4.5,
-        pointHoverRadius: 7,
-        pointBackgroundColor: '#040d09',
-        pointBorderColor: '#e6c975',
-        pointBorderWidth: 2.5,
+        pointRadius: series.map((_, mIdx) => (!hasSpotlight || mIdx === selectedIdx) ? 6.5 : 3),
+        pointHoverRadius: 7.5,
+        pointBackgroundColor: series.map((_, mIdx) => (!hasSpotlight || mIdx === selectedIdx) ? '#e6c975' : '#040d09'),
+        pointBorderColor: series.map((_, mIdx) => (!hasSpotlight || mIdx === selectedIdx) ? '#ffffff' : 'rgba(230, 201, 117, 0.45)'),
+        pointBorderWidth: series.map((_, mIdx) => (!hasSpotlight || mIdx === selectedIdx) ? 2.5 : 1.5),
         order: 1
       });
 
@@ -6676,21 +6707,22 @@
           if (!meta || !meta.data) return;
           const { ctx: c } = chart;
           c.save();
-          c.font = "600 11px 'JetBrains Mono', 'Plus Jakarta Sans', monospace";
           c.textAlign = 'center';
           c.textBaseline = 'middle';
           meta.data.forEach((pt, idx) => {
+            const isLit = !hasSpotlight || idx === selectedIdx;
             const val = series[idx] ? series[idx].netTotal : 0;
             const txt = series.length <= 7
               ? fmtM(val)
               : (sym + (val / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'k');
-            const w = c.measureText(txt).width + 12;
-            const h = 20;
+            c.font = `${isLit ? '700' : '500'} ${isLit ? '11.5px' : '10.5px'} 'JetBrains Mono', 'Plus Jakarta Sans', monospace`;
+            const w = c.measureText(txt).width + (isLit ? 14 : 10);
+            const h = isLit ? 22 : 18;
             const rx = pt.x - w / 2;
-            const ry = pt.y - 28;
-            c.fillStyle = 'rgba(4, 15, 11, 0.86)';
-            c.strokeStyle = 'rgba(230, 201, 117, 0.32)';
-            c.lineWidth = 1;
+            const ry = pt.y - (isLit ? 32 : 26);
+            c.fillStyle = isLit ? 'rgba(0, 96, 57, 0.94)' : 'rgba(4, 15, 11, 0.52)';
+            c.strokeStyle = isLit ? '#e6c975' : 'rgba(142, 168, 154, 0.16)';
+            c.lineWidth = isLit ? 1.4 : 1;
             c.beginPath();
             if (typeof c.roundRect === 'function') {
               c.roundRect(rx, ry, w, h, 6);
@@ -6699,7 +6731,7 @@
             }
             c.fill();
             c.stroke();
-            c.fillStyle = '#f4f8f5';
+            c.fillStyle = isLit ? '#ffffff' : 'rgba(244, 248, 245, 0.45)';
             c.fillText(txt, pt.x, ry + h / 2 + 0.5);
           });
           c.restore();
@@ -6715,7 +6747,15 @@
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
-          layout: { padding: { top: 34, right: 8, left: 4 } },
+          onClick: (_, elements) => {
+            if (!elements || !elements.length) return;
+            const clicked = series[elements[0].index];
+            if (clicked && clicked.month) selectInvMonth(clicked.month);
+          },
+          onHover: (event, elements) => {
+            if (event?.native?.target) event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+          },
+          layout: { padding: { top: 38, right: 8, left: 4 } },
           plugins: {
             legend: {
               position: 'top',
@@ -6736,7 +6776,15 @@
               stacked: true,
               grid: { display: false },
               border: { display: false },
-              ticks: { color: '#9cb5a8', padding: 6, font: { family: "'Plus Jakarta Sans', system-ui, sans-serif", size: 11.5, weight: '600' } }
+              ticks: {
+                color: (c) => (!hasSpotlight || c.index === selectedIdx) ? '#e6c975' : 'rgba(142, 168, 154, 0.40)',
+                padding: 6,
+                font: (c) => ({
+                  family: "'Plus Jakarta Sans', system-ui, sans-serif",
+                  size: (!hasSpotlight || c.index === selectedIdx) ? 12 : 11,
+                  weight: (!hasSpotlight || c.index === selectedIdx) ? '700' : '500'
+                })
+              }
             },
             y: {
               stacked: true,
