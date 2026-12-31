@@ -7015,6 +7015,42 @@
       return JSON.parse(cleaned.slice(start, end + 1));
     }
 
+    let cachedGeminiModels = null;
+
+    async function discoverGeminiModels(apiKey) {
+      if (Array.isArray(cachedGeminiModels) && cachedGeminiModels.length) return cachedGeminiModels;
+      const fallback = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-pro'];
+      try {
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        if (!resp.ok) return fallback;
+        const data = await resp.json();
+        const available = (data.models || [])
+          .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+          .map(m => String(m.name || '').replace(/^models\//, ''))
+          .filter(name =>
+            /^gemini-/i.test(name) &&
+            !/embedding|tts|image|veo|aqa|robotics|computer-use|exp-0|1\.0|1\.5|2\.0-flash-exp/i.test(name)
+          );
+        if (!available.length) return fallback;
+        // Prefer flash models (newest version first), then pro models
+        const scoreModel = (name) => {
+          let score = 0;
+          if (/flash/i.test(name)) score += 100;
+          if (/lite/i.test(name)) score -= 5;
+          if (/preview|exp/i.test(name)) score -= 10;
+          if (/latest/i.test(name)) score += 15;
+          const ver = name.match(/gemini-(\d+(?:\.\d+)?)/i);
+          if (ver) score += parseFloat(ver[1]) * 20;
+          return score;
+        };
+        available.sort((a, b) => scoreModel(b) - scoreModel(a));
+        cachedGeminiModels = available.slice(0, 6);
+        return cachedGeminiModels;
+      } catch {
+        return fallback;
+      }
+    }
+
     async function callGeminiBatch(apiKey, batchGroups, userExamples, useSearch) {
       const categoriesList = AI_EXPENSE_CATEGORIES.join(', ');
       const itemsText = batchGroups.map((g, idx) =>
@@ -7033,7 +7069,7 @@
         '[{"idx":0,"merchant":"Nome provável do estabelecimento e breve ramo","category":"Categoria exata da lista","confidence":"alta|media|baixa"}]'
       ].filter(Boolean).join('\n\n');
 
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      const models = await discoverGeminiModels(apiKey);
       let lastErr = null;
 
       for (const model of models) {
