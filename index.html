@@ -909,11 +909,17 @@
 
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-3">
             <h3 class="font-semibold text-white">Zona de Limpeza</h3>
-            <p class="text-xs text-slate-400">Remove todos os lançamentos salvos localmente (suas regras de categoria são preservadas).</p>
-            <button onclick="openConfirmModal('Limpar todos os lançamentos?', 'Todos os gastos e receitas importados serão apagados permanentemente deste navegador.', clearAllTransactions)" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-semibold border border-rose-500/30 transition">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-              Limpar Todos os Dados
-            </button>
+            <p class="text-xs text-slate-400">Apaga apenas os dados da <strong>conta conectada atual</strong> (local e nuvem), sem afetar outras contas. Suas regras são preservadas.</p>
+            <div class="flex flex-col gap-2">
+              <button onclick="openConfirmModal('Limpar todos os lançamentos?', 'Todos os gastos, receitas e uploads desta conta serão apagados permanentemente (local e Supabase). Outras contas não são afetadas.', clearAllTransactions)" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-xs font-semibold border border-rose-500/30 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                Limpar Gastos e Uploads
+              </button>
+              <button onclick="openConfirmModal('Limpar todos os investimentos?', 'Todos os extratos e ativos de investimentos desta conta serão apagados permanentemente (local e Supabase). Outras contas não são afetadas.', clearAllInvestments)" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold border border-rose-500/25 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                Limpar Investimentos
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2791,6 +2797,33 @@
       renderMonthlyEvolutionChart(selectedYear);
     }
 
+    function getGlassTooltipOptions(labelFormatter) {
+      return {
+        backgroundColor: 'rgba(4, 15, 11, 0.94)',
+        borderColor: 'rgba(47, 160, 110, 0.42)',
+        borderWidth: 1,
+        titleColor: '#f4f8f5',
+        bodyColor: '#d1e5da',
+        padding: 12,
+        cornerRadius: 12,
+        boxPadding: 5,
+        usePointStyle: true,
+        titleFont: { family: "'Plus Jakarta Sans', system-ui, sans-serif", size: 12, weight: '700' },
+        bodyFont: { family: "'JetBrains Mono', 'Plus Jakarta Sans', monospace", size: 12, weight: '500' },
+        callbacks: { label: labelFormatter }
+      };
+    }
+
+    function makeBarGradient(canvasEl, topColor, bottomColor) {
+      const c2d = canvasEl && canvasEl.getContext ? canvasEl.getContext('2d') : null;
+      if (!c2d) return topColor;
+      const h = (canvasEl.clientHeight || 260);
+      const grad = c2d.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, topColor);
+      grad.addColorStop(1, bottomColor);
+      return grad;
+    }
+
     function renderCategoryChart(entries) {
       if (charts.categories) charts.categories.destroy();
       const ctx = document.getElementById('chart-categories');
@@ -2801,19 +2834,19 @@
           datasets: [{
             data: entries.length ? entries.map(e => e[1]) : [1],
             backgroundColor: entries.length ? CHART_COLORS : ['#122b20'],
-            borderWidth: 0,
-            hoverOffset: 5
+            borderColor: 'rgba(5, 17, 12, 0.9)',
+            borderWidth: entries.length ? 2 : 0,
+            borderRadius: entries.length ? 4 : 0,
+            hoverOffset: 8
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          cutout: '70%',
+          cutout: '72%',
           plugins: {
             legend: { display: false },
-            tooltip: {
-              callbacks: { label: c => entries.length ? ` ${c.label}: ${formatBRL(c.raw)}` : ' Sem gastos' }
-            }
+            tooltip: getGlassTooltipOptions(c => entries.length ? ` ${c.label}: ${formatBRL(c.raw)}` : ' Sem gastos')
           }
         }
       });
@@ -2874,6 +2907,9 @@
       const incomes = months.map(m => map[m].inc);
       const expenses = months.map(m => map[m].exp);
 
+      const incGrad = makeBarGradient(ctx, 'rgba(47, 160, 110, 0.95)', 'rgba(0, 96, 57, 0.50)');
+      const expGrad = makeBarGradient(ctx, 'rgba(251, 113, 133, 0.92)', 'rgba(190, 18, 60, 0.48)');
+
       charts.monthly = new Chart(ctx, {
         data: {
           labels: months.map(formatMonthLabel),
@@ -2882,15 +2918,23 @@
               type: 'bar',
               label: 'Receitas',
               data: incomes,
-              backgroundColor: '#007a49',
-              borderRadius: 6
+              backgroundColor: incGrad,
+              hoverBackgroundColor: '#2fa06e',
+              borderColor: 'rgba(146, 209, 181, 0.35)',
+              borderWidth: 1,
+              borderRadius: 8,
+              borderSkipped: false
             },
             {
               type: 'bar',
               label: 'Gastos',
               data: expenses,
-              backgroundColor: '#f43f5e',
-              borderRadius: 6
+              backgroundColor: expGrad,
+              hoverBackgroundColor: '#fb7185',
+              borderColor: 'rgba(253, 164, 175, 0.30)',
+              borderWidth: 1,
+              borderRadius: 8,
+              borderSkipped: false
             }
           ]
         },
@@ -2898,14 +2942,27 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: { labels: { color: '#94a3b8', font: { size: 11 } } },
-            tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${formatBRL(c.raw)}` } }
+            legend: {
+              labels: {
+                color: '#a3bfb0',
+                usePointStyle: true,
+                pointStyle: 'circle',
+                padding: 16,
+                font: { family: "'Plus Jakarta Sans', system-ui, sans-serif", size: 11, weight: '600' }
+              }
+            },
+            tooltip: getGlassTooltipOptions(c => ` ${c.dataset.label}: ${formatBRL(c.raw)}`)
           },
           scales: {
-            x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: '#8ea89a', font: { family: "'Plus Jakarta Sans', system-ui, sans-serif", size: 11, weight: '500' } }
+            },
             y: {
-              grid: { color: 'rgba(148, 163, 184, 0.08)' },
-              ticks: { color: '#94a3b8', callback: v => 'R$ ' + (v / 1000).toFixed(1) + 'k' }
+              border: { display: false },
+              grid: { color: 'rgba(47, 160, 110, 0.08)' },
+              ticks: { color: '#8ea89a', font: { family: "'JetBrains Mono', monospace", size: 11 }, callback: v => 'R$ ' + (v / 1000).toFixed(1) + 'k' }
             }
           }
         }
@@ -3587,12 +3644,96 @@
       reader.readAsText(file);
     }
 
-    function clearAllTransactions() {
-      state.transactions = [];
-      state.uploads = [];
-      saveState();
-      showToast('Todos os lançamentos foram apagados.', 'info');
+    async function clearAllTransactions() {
+      if (cloudSyncTimer) { clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
+      isApplyingCloudPull = true;
+      try {
+        state.transactions = [];
+        state.uploads = [];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(LOCAL_EDIT_TS_KEY, new Date().toISOString());
+      } finally {
+        isApplyingCloudPull = false;
+      }
+
+      if (supabaseClient && currentCloudUser) {
+        updateCloudHeaderUI('syncing');
+        try {
+          const uidCur = currentCloudUser.id;
+          const useRel = await detectRelationalSchema();
+          if (useRel) {
+            const { error: e1 } = await supabaseClient.from('transactions').delete().eq('user_id', uidCur);
+            if (e1) throw e1;
+            const { error: e2 } = await supabaseClient.from('uploads').delete().eq('user_id', uidCur);
+            if (e2) throw e2;
+          }
+          // Also clear legacy expenses_data for THIS user only so fallback never revives deleted items
+          try {
+            await supabaseClient.from('user_financial_data').upsert({
+              user_id: uidCur,
+              expenses_data: state,
+              investments_data: invState,
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'user_id' });
+          } catch {}
+          updateCloudHeaderUI('synced');
+          refreshAuthModalUI();
+        } catch (err) {
+          console.error('Clear cloud transactions error:', err);
+          updateCloudHeaderUI('error');
+          showToast(`Erro ao limpar na nuvem: ${err.message}`, 'error');
+        }
+      }
+
+      populateDashboardMonths();
+      populateTransactionFilters();
+      showToast('Todos os gastos e uploads desta conta foram apagados (local e nuvem).', 'info');
       switchTab('dashboard');
+    }
+
+    async function clearAllInvestments() {
+      if (cloudSyncTimer) { clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
+      isApplyingCloudPull = true;
+      try {
+        invState = { snapshots: {} };
+        localStorage.setItem(INV_STORAGE_KEY, JSON.stringify(invState));
+        localStorage.setItem(LOCAL_EDIT_TS_KEY, new Date().toISOString());
+      } finally {
+        isApplyingCloudPull = false;
+      }
+
+      if (supabaseClient && currentCloudUser) {
+        updateCloudHeaderUI('syncing');
+        try {
+          const uidCur = currentCloudUser.id;
+          const useRel = await detectRelationalSchema();
+          if (useRel) {
+            const { error: e1 } = await supabaseClient.from('investment_assets').delete().eq('user_id', uidCur);
+            if (e1) throw e1;
+            const { error: e2 } = await supabaseClient.from('investment_snapshots').delete().eq('user_id', uidCur);
+            if (e2) throw e2;
+          }
+          try {
+            await supabaseClient.from('user_financial_data').upsert({
+              user_id: uidCur,
+              expenses_data: state,
+              investments_data: invState,
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'user_id' });
+          } catch {}
+          updateCloudHeaderUI('synced');
+          refreshAuthModalUI();
+        } catch (err) {
+          console.error('Clear cloud investments error:', err);
+          updateCloudHeaderUI('error');
+          showToast(`Erro ao limpar investimentos na nuvem: ${err.message}`, 'error');
+        }
+      }
+
+      populateInvMonths();
+      renderInvestmentsDashboard();
+      renderInvSnapshotsList();
+      showToast('Todos os investimentos desta conta foram apagados (local e nuvem).', 'info');
     }
 
     // =========================================================================
@@ -6494,11 +6635,15 @@
         type: 'line',
         label: 'Total Líquido',
         data: series.map(s => Number(s.netTotal.toFixed(2))),
-        borderColor: '#e8f5ef',
-        backgroundColor: '#e8f5ef',
-        borderWidth: 2,
-        tension: 0.3,
+        borderColor: '#e6c975',
+        backgroundColor: '#e6c975',
+        borderWidth: 2.5,
+        tension: 0.35,
         pointRadius: 4,
+        pointHoverRadius: 6,
+        pointBackgroundColor: '#040d09',
+        pointBorderColor: '#e6c975',
+        pointBorderWidth: 2,
         order: 1
       });
 
@@ -6510,8 +6655,8 @@
           if (!meta || !meta.data) return;
           const { ctx: c } = chart;
           c.save();
-          c.font = '600 11px Inter, system-ui, sans-serif';
-          c.fillStyle = '#e8f5ef';
+          c.font = "600 11px 'JetBrains Mono', 'Plus Jakarta Sans', monospace";
+          c.fillStyle = '#f4f8f5';
           c.textAlign = 'center';
           c.textBaseline = 'bottom';
           meta.data.forEach((pt, idx) => {
@@ -6533,18 +6678,33 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          layout: { padding: { top: 22 } },
+          layout: { padding: { top: 24 } },
           plugins: {
-            legend: { labels: { color: '#8ea89a', font: { size: 11 }, boxWidth: 10 } },
-            tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fmtM(c.raw)}` } }
+            legend: {
+              labels: {
+                color: '#a3bfb0',
+                usePointStyle: true,
+                pointStyle: 'circle',
+                padding: 14,
+                font: { family: "'Plus Jakarta Sans', system-ui, sans-serif", size: 11, weight: '600' },
+                boxWidth: 8
+              }
+            },
+            tooltip: getGlassTooltipOptions(c => ` ${c.dataset.label}: ${fmtM(c.raw)}`)
           },
           scales: {
-            x: { stacked: true, grid: { display: false }, ticks: { color: '#8ea89a' } },
+            x: {
+              stacked: true,
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: '#8ea89a', font: { family: "'Plus Jakarta Sans', system-ui, sans-serif", size: 11, weight: '500' } }
+            },
             y: {
               stacked: true,
+              border: { display: false },
               suggestedMax: maxNet * 1.15,
-              grid: { color: 'rgba(142, 168, 154, 0.08)' },
-              ticks: { color: '#8ea89a', callback: v => sym + (v / 1000).toFixed(0) + 'k' }
+              grid: { color: 'rgba(47, 160, 110, 0.08)' },
+              ticks: { color: '#8ea89a', font: { family: "'JetBrains Mono', monospace", size: 11 }, callback: v => sym + (v / 1000).toFixed(0) + 'k' }
             }
           }
         }
@@ -6794,17 +6954,19 @@
           datasets: [{
             data: entries.length ? entries.map(e => e[1]) : [1],
             backgroundColor: entries.length ? colors : ['#122b20'],
-            borderWidth: 0,
-            hoverOffset: 5
+            borderColor: 'rgba(5, 17, 12, 0.9)',
+            borderWidth: entries.length ? 2 : 0,
+            borderRadius: entries.length ? 4 : 0,
+            hoverOffset: 8
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          cutout: '70%',
+          cutout: '72%',
           plugins: {
             legend: { display: false },
-            tooltip: { callbacks: { label: c => entries.length ? ` ${c.label}: ${fmtM(c.raw)}` : ' Sem dados' } }
+            tooltip: getGlassTooltipOptions(c => entries.length ? ` ${c.label}: ${fmtM(c.raw)}` : ' Sem dados')
           }
         }
       });
@@ -7122,17 +7284,45 @@
     function promptDeleteInvSnapshot(month, broker) {
       openConfirmModal(
         `Remover snapshot ${broker} (${formatMonthLabel(month)})?`,
-        'Apenas os dados de investimentos deste mês e corretora serão apagados. Seus gastos e demais meses permanecem intactos.',
-        () => {
+        'Apenas os dados de investimentos deste mês e corretora serão apagados (local e nuvem). Seus gastos e demais meses permanecem intactos.',
+        async () => {
           if (invState.snapshots[month] && invState.snapshots[month].brokers) {
             delete invState.snapshots[month].brokers[broker];
             if (Object.keys(invState.snapshots[month].brokers).length === 0) {
               delete invState.snapshots[month];
             }
           }
-          saveInvState();
+          isApplyingCloudPull = true;
+          try {
+            localStorage.setItem(INV_STORAGE_KEY, JSON.stringify(invState));
+            localStorage.setItem(LOCAL_EDIT_TS_KEY, new Date().toISOString());
+          } finally {
+            isApplyingCloudPull = false;
+          }
+          if (supabaseClient && currentCloudUser) {
+            try {
+              const uidCur = currentCloudUser.id;
+              const useRel = await detectRelationalSchema();
+              if (useRel) {
+                await supabaseClient.from('investment_snapshots').delete()
+                  .eq('user_id', uidCur).eq('month', month).eq('broker', broker);
+              }
+              try {
+                await supabaseClient.from('user_financial_data').upsert({
+                  user_id: uidCur,
+                  expenses_data: state,
+                  investments_data: invState,
+                  updated_at: new Date().toISOString()
+                }, { onConflict: 'user_id' });
+              } catch {}
+            } catch (err) {
+              console.error('Delete snapshot cloud error:', err);
+            }
+          }
           populateInvMonths();
           renderInvestmentsDashboard();
+          renderInvSnapshotsList();
+          refreshAuthModalUI();
           showToast(`Snapshot ${broker} (${formatMonthLabel(month)}) removido.`, 'info');
         }
       );
