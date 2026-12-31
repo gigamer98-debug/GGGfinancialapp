@@ -325,10 +325,16 @@
           <h2 class="text-2xl font-bold text-white tracking-tight">Lançamentos</h2>
           <p class="text-sm text-slate-400 mt-0.5">Tabela unificada com edição rápida de categoria, tipo e criação de regras.</p>
         </div>
-        <button onclick="openManualModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">
-          <i data-lucide="plus" class="w-4 h-4"></i>
-          Lançamento Manual
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openAiCategorizeModal('saved')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-sm font-medium transition">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            Categorizar 'Outros' com IA
+          </button>
+          <button onclick="openManualModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Lançamento Manual
+          </button>
+        </div>
       </div>
 
       <!-- Filters Card (Multi-Select Checkboxes for Mês, Origem, Tipo, Categoria) -->
@@ -485,7 +491,11 @@
                 <h3 class="font-semibold text-white text-base">Pré-visualização da Importação</h3>
                 <p class="text-xs text-slate-400">Confira todos os lançamentos, categorias e totais antes de confirmar.</p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-ai-preview-cat" onclick="openAiCategorizeModal('preview')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  <span id="btn-ai-preview-label">Categorizar 'Outros' com IA</span>
+                </button>
                 <button onclick="cancelImport()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Cancelar</button>
                 <button onclick="confirmImport()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-600/20">Confirmar Importação</button>
               </div>
@@ -583,8 +593,31 @@
           </div>
         </div>
 
-        <!-- Backup & Cleanup -->
+        <!-- AI Config, Backup & Cleanup -->
         <div class="space-y-4">
+          <div class="bg-[#081812] border border-emerald-600/35 rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="sparkles" class="w-4 h-4 text-emerald-400"></i>
+                <h3 class="font-semibold text-white text-sm">IA de Categorização (Gemini)</h3>
+              </div>
+              <span id="ai-key-status-badge" class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[10px] font-semibold">Não configurada</span>
+            </div>
+            <p class="text-xs text-slate-400">Pesquisa estabelecimentos desconhecidos/truncados e sugere categorias para revisão antes de salvar. A chave fica salva <strong>apenas no seu navegador</strong>.</p>
+            <div class="flex gap-2">
+              <input id="gemini-api-key-input" type="password" placeholder="Cole sua API Key (AIza...)" class="flex-1 min-w-0 bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+              <button type="button" onclick="saveGeminiApiKeyFromSettings()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shrink-0">Salvar</button>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+              <input id="gemini-web-search-toggle" type="checkbox" checked onchange="saveGeminiSearchPref()" class="rounded border-emerald-600/50 bg-[#040d09] text-emerald-500 focus:ring-emerald-500" />
+              <span>Ativar busca na Web (Google Search) para identificar estabelecimentos</span>
+            </label>
+            <div class="flex items-center justify-between gap-2 pt-1 text-[11px]">
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:text-emerald-300 underline">Gerar chave gratuita no Google AI Studio &nearr;</a>
+              <button type="button" onclick="clearGeminiApiKey()" class="text-slate-500 hover:text-rose-400 transition">Remover chave</button>
+            </div>
+          </div>
+
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 space-y-3">
             <h3 class="font-semibold text-white">Backup Local (JSON)</h3>
             <p class="text-xs text-slate-400">Seus dados ficam salvos apenas no navegador. Exporte um backup sempre que quiser.</p>
@@ -1058,6 +1091,104 @@
   </div>
 
   <!-- ===================================================================== -->
+  <!-- MODAL: CATEGORIZAÇÃO INTELIGENTE (GEMINI AI)                          -->
+  <!-- ===================================================================== -->
+  <div id="ai-cat-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#081812] border border-emerald-600/40 rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div class="flex items-center justify-between gap-3 px-6 py-4 border-b border-[#122b20]">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600/25 border border-emerald-400/40 text-emerald-300 flex items-center justify-center shrink-0">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-base font-bold text-white truncate">Categorização Inteligente com IA (Gemini)</h3>
+            <p id="ai-cat-subtitle" class="text-xs text-slate-400 truncate">Identifica estabelecimentos em "Outros" e permite revisar antes de aplicar.</p>
+          </div>
+        </div>
+        <button onclick="closeAiCategorizeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-4">
+        <!-- Setup View (if no API key) -->
+        <div id="ai-cat-setup" class="hidden bg-[#040d09] border border-emerald-600/30 rounded-2xl p-5 space-y-4">
+          <div>
+            <h4 class="text-sm font-semibold text-white">Configure sua chave gratuita do Google Gemini</h4>
+            <p class="text-xs text-slate-400 mt-1">Sua chave fica salva apenas no <code class="text-emerald-300">localStorage</code> deste navegador e nunca é enviada para o GitHub.</p>
+          </div>
+          <ol class="list-decimal list-inside text-xs text-slate-300 space-y-1">
+            <li>Acesse <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:text-emerald-300 underline font-medium">aistudio.google.com/apikey &nearr;</a> e clique em <strong>Create API key</strong>.</li>
+            <li>Copie a chave gerada (começa com <code class="text-emerald-300">AIza...</code>) e cole abaixo.</li>
+          </ol>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="ai-modal-key-input" type="password" placeholder="Cole sua API Key do Gemini (AIza...)" class="flex-1 bg-[#081812] border border-[#122b20] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+            <button onclick="saveKeyAndStartAi()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">Salvar e Analisar</button>
+          </div>
+        </div>
+
+        <!-- Loading View -->
+        <div id="ai-cat-loading" class="hidden py-12 text-center space-y-3">
+          <div class="w-10 h-10 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin mx-auto"></div>
+          <p id="ai-cat-loading-text" class="text-sm font-medium text-white">Consultando Gemini e pesquisando estabelecimentos...</p>
+          <p class="text-xs text-slate-400">Agrupando lançamentos repetidos para economizar cota e acelerar a análise.</p>
+        </div>
+
+        <!-- Error View -->
+        <div id="ai-cat-error" class="hidden bg-rose-500/10 border border-rose-500/30 rounded-xl p-4 text-xs text-rose-200 space-y-2">
+          <p class="font-semibold text-rose-300">Não foi possível concluir a análise com IA</p>
+          <p id="ai-cat-error-msg" class="text-rose-200/90"></p>
+          <div class="flex gap-2 pt-1">
+            <button onclick="showAiSetupView()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">Trocar API Key</button>
+            <button onclick="runAiCategorization()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition">Tentar novamente</button>
+          </div>
+        </div>
+
+        <!-- Results View -->
+        <div id="ai-cat-results" class="hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-[#040d09] border border-[#122b20] rounded-xl px-4 py-3">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button type="button" onclick="aiSelectByConfidence('alta')" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-medium transition">Só Alta Confiança</button>
+              <button type="button" onclick="aiSelectAll(true)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition">Marcar Todos</button>
+              <button type="button" onclick="aiSelectAll(false)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 font-medium transition">Desmarcar</button>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+              <input id="ai-save-rules-checkbox" type="checkbox" checked class="rounded border-emerald-600/50 bg-[#081812] text-emerald-500 focus:ring-emerald-500" />
+              <span>Criar regra automática para os itens aprovados</span>
+            </label>
+          </div>
+
+          <div class="overflow-x-auto border border-[#122b20] rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="text-[11px] text-slate-400 bg-[#040d09] uppercase">
+                <tr>
+                  <th class="py-2.5 px-3 w-9"></th>
+                  <th class="py-2.5 px-3">Descrição no Extrato</th>
+                  <th class="py-2.5 px-3">Estabelecimento Provável</th>
+                  <th class="py-2.5 px-3 w-48">Categoria Sugerida</th>
+                  <th class="py-2.5 px-3 w-24 text-center">Confiança</th>
+                </tr>
+              </thead>
+              <tbody id="ai-cat-tbody" class="divide-y divide-[#122b20]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[#122b20] bg-[#040d09]/60">
+        <p id="ai-cat-footer-summary" class="text-xs text-slate-400"></p>
+        <div class="flex items-center gap-2">
+          <button onclick="closeAiCategorizeModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Fechar</button>
+          <button id="ai-cat-apply-btn" onclick="applyAiCategorizations()" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-600/20">Aplicar Selecionados</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- MODAL: CONFIRMAÇÃO                                                    -->
   <!-- ===================================================================== -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
@@ -1077,6 +1208,42 @@
     // =========================================================================
     const STORAGE_KEY = 'finpulse_expenses_v2';
     const INV_STORAGE_KEY = 'finpulse_investments_v1';
+    const GEMINI_KEY_STORAGE = 'finpulse_gemini_key_v1';
+    const GEMINI_SEARCH_STORAGE = 'finpulse_gemini_search_v1';
+
+    const AI_EXPENSE_CATEGORIES = [
+      'Alimentação',
+      'Transporte',
+      'Educação',
+      'Saúde & Academia',
+      'Assinaturas',
+      'Lazer',
+      'Viagens',
+      'Compras',
+      'Moradia & Contas',
+      'Outros'
+    ];
+
+    const BUILTIN_EXPENSE_PATTERNS = [
+      // Alimentação
+      { rx: /\b(IFOOD|IFD\b|IFD\*|RAPPI|99FOOD|KEETABR|KEE\*|RESTAURANTE|PADARIA|PANIFICADORA|SUPERMERCADO|HIPERMERCADO|CARREFOUR|PAO DE ACUCAR|TENDA|ASSAI|ATACADAO|OXXO|LOPES|MERCADAO|EMP[OÓ]RIO|BURGER|BURGUER|HAMB\b|SUSHI|PIZZ|CHURRASC|CAFETERIA|PASTEL|SUBWAY|SBWEM|MCDONALDS|ARCOS DOURADOS|OUTBACK|FASTB|PASTA\b|BREAD\b|FITSH|GELIA|VMT\s?[LPD]\b)\b/i, category: 'Alimentação' },
+      // Transporte
+      { rx: /\b(UBER|UBERRIDES|99APP|99POP|METRO|METR[OÔ]|CPTM|SPT PMB|TOP SP|POSTO|AUTO POSTO|SHELL|IPIRANGA|PETROBRAS|ARINELLA|AGUA FUNDA|ESTAPAR|ZONA AZUL|Z\.A\.|SEM PARAR|CONECTCAR|VELOE|LAVARAPIDO|PEDAGIO|ESTACIONAMENTO)\b/i, category: 'Transporte' },
+      // Saúde & Academia
+      { rx: /\b(DROGA|DROGASIL|DROGARIA|FARMACIA|RAIA|PANVEL|PAGUE MENOS|ULTRAFARMA|TOTAL\s?PASS|SMART\s?FIT|BLUEFIT|BIO RITMO|WELLHUB|GYMPASS|LABORATORIO|FLEURY|HOSPITAL|CLINICA|ODONTO)\b/i, category: 'Saúde & Academia' },
+      // Assinaturas
+      { rx: /\b(NETFLIX|SPOTIFY|HBOMAX|HBO MAX|DISNEY|APPLE\.COM|GOOGLE ONE|G1AI101M|YOUTUBE|AMAZONPRIME|GLOBO|OPENAI|CHATGPT|CLAUDE|ICLOUD|ADOBE|MICROSOFT 365|AVANTI)\b/i, category: 'Assinaturas' },
+      // Lazer
+      { rx: /\b(CINEPOLIS|CINEMARK|KINOPLEX|INGRESSO|SYMPLA|EVENTIM|ZIGPAY|ZIGPA|ZIG A\b|CHOPP|BOTECO|POKER|TATU BOLA|KOPENHAGEN|LINDT|BACIO|WE CO|HAVANNA|BAR\b)\b/i, category: 'Lazer' },
+      // Compras
+      { rx: /\b(MERCADOLIVRE|MERCADO LIVRE|AMAZONMKTPLC|AMAZON BR|MAGALU|MAGAZINE LUIZA|SHOPEE|SHEIN|ALIEXPRESS|RENNER|RIACHUELO|ZARA|CENTAURO|NETSHOES|RI HAPPY|RI HA\b|KABUM|CASAS BAHIA|PONTO FRIO|FAST SHOP|PLAYSTATION|EBN\*)\b/i, category: 'Compras' },
+      // Viagens
+      { rx: /\b(LATAM|AZUL LINHAS|GOL LINHAS|COPA AIRLINES|AIRBNB|BOOKING|DECOLAR|LOCALIZA|MOVIDA|UNIDAS|LOUNGEKEY|HOTEL|POUSADA)\b/i, category: 'Viagens' },
+      // Educação
+      { rx: /\b(INSPER|ALURA|UDEMY|COURSERA|FIAP|FGV|USP|PUC|MACKENZIE|LIVRARIA)\b/i, category: 'Educação' },
+      // Moradia & Contas
+      { rx: /\b(ENEL|SABESP|COMGAS|VIVO|CLARO|TIM\b|ALUGUEL|CONDOMINIO|IPTU|PETZ|COBASI)\b/i, category: 'Moradia & Contas' }
+    ];
 
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -1303,6 +1470,19 @@
       return entries[0][0];
     }
 
+    function cleanDescriptionForRule(description) {
+      let s = normalizeText(description);
+      // Remove trailing dates like " 11/10", "11/10", " 11/10/26", " 11/10/2026"
+      s = s.replace(/\s*\b\d{2}\/\d{2}(?:\/\d{2,4})?\b\s*$/g, '').trim();
+      // Also strip date glued directly to the end of a token (e.g. "ARINELLA BA01/08", "DIGITA28/11")
+      s = s.replace(/\d{2}\/\d{2}(?:\/\d{2,4})?$/g, '').trim();
+      // Remove common Itaú / card prefixes
+      s = s.replace(/^(PAY\s*-?\s*|PIX QRS\s+|PIX TRANSF\s+|DL\s*\*\s*|DM\s*\*\s*|IFD\s*\*\s*|KEE\s*\*\s*|KEETABR\s*\*\s*|99FOOD\s*\*\s*)/i, '').trim();
+      // Collapse spaces and strip trailing punctuation/hyphens
+      s = s.replace(/[-*]+$/g, '').replace(/\s+/g, ' ').trim();
+      return s;
+    }
+
     function categorize(description, type) {
       if (type === 'pagamento_fatura') return 'Pagamento de Fatura';
       if (type === 'transferencia_interna') return 'Transferência Interna';
@@ -1310,9 +1490,18 @@
       if (type === 'aporte_investimento') return 'Aporte Investimento';
       if (type === 'resgate_investimento') return 'Resgate Investimento';
       const normDesc = normalizeText(description);
+      const cleanDesc = cleanDescriptionForRule(description);
       for (const r of state.rules) {
-        if (r.keyword && normDesc.includes(normalizeText(r.keyword))) {
+        const kw = normalizeText(r.keyword);
+        if (kw && (normDesc.includes(kw) || (cleanDesc && cleanDesc.includes(kw)))) {
           return r.category;
+        }
+      }
+      if (type === 'despesa') {
+        for (const p of BUILTIN_EXPENSE_PATTERNS) {
+          if (p.rx.test(normDesc) || (cleanDesc && p.rx.test(cleanDesc))) {
+            return p.category;
+          }
         }
       }
       if (type === 'receita') return 'Salário';
@@ -1889,6 +2078,14 @@
       const saldoFormatted = grandSaldo > 0 ? `+${formatBRL(grandSaldo)}` : formatBRL(grandSaldo);
       const saldoLabel = grandSaldo > 0 ? 'Saldo positivo (entrando)' : (grandSaldo < 0 ? 'Saldo negativo (saindo)' : 'Saldo zerado');
       const totalRelevantCount = grandRecCount + grandDespCount + grandPixRecCount;
+
+      const pendingOutrosCount = pendingBatches.reduce((sum, b) => sum + b.processedItems.filter(it => it.type === 'despesa' && it.category === 'Outros').length, 0);
+      const aiPreviewBtn = document.getElementById('btn-ai-preview-cat');
+      const aiPreviewLbl = document.getElementById('btn-ai-preview-label');
+      if (aiPreviewBtn && aiPreviewLbl) {
+        aiPreviewBtn.classList.toggle('hidden', pendingOutrosCount === 0);
+        aiPreviewLbl.textContent = `Categorizar 'Outros' com IA (${pendingOutrosCount})`;
+      }
 
       summaryEl.innerHTML = `
         <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-4">
@@ -2699,8 +2896,9 @@
     function quickCreateRule(id) {
       const tx = state.transactions.find(t => t.id === id);
       if (!tx) return;
-      const cleaned = tx.description.replace(/^(PAY|PIX QRS|PIX TRANSF|DL\*|IFD\*)\s*/i, '').trim();
-      const keyword = (cleaned.split(/[\s*(/-]+/).find(w => w.length >= 3) || cleaned).toUpperCase();
+      const cleaned = cleanDescriptionForRule(tx.description) || normalizeText(tx.description);
+      const words = cleaned.split(/[\s*(/-]+/).filter(w => w.length >= 2 && !/^\d+$/.test(w));
+      const keyword = (words.length >= 2 && words[0].length <= 4 ? `${words[0]} ${words[1]}` : (words[0] || cleaned)).toUpperCase();
 
       const existing = state.rules.find(r => normalizeText(r.keyword) === normalizeText(keyword));
       if (existing) existing.category = tx.category;
@@ -2708,7 +2906,7 @@
 
       let count = 0;
       state.transactions.forEach(t => {
-        if (t.type !== 'pagamento_fatura' && t.type !== 'transferencia_interna' && normalizeText(t.description).includes(normalizeText(keyword))) {
+        if (t.type !== 'pagamento_fatura' && t.type !== 'transferencia_interna' && (normalizeText(t.description).includes(normalizeText(keyword)) || cleanDescriptionForRule(t.description).includes(normalizeText(keyword)))) {
           t.category = tx.category;
           syncTypeWithCategory(t);
           count++;
@@ -6618,9 +6816,465 @@
         if (e.dataTransfer.files.length) handleFilesUpload(e.dataTransfer.files);
       });
 
+      // =========================================================================
+      // AI CATEGORIZATION ENGINE (GEMINI API + GOOGLE SEARCH GROUNDING)
+      // =========================================================================
+      initGeminiSettingsUI();
+
       switchTab('dashboard');
       lucide.createIcons();
     });
+
+    let aiCatState = {
+      mode: 'saved', // 'saved' | 'preview'
+      groups: [],    // [{ key, sampleDesc, count, totalAmount, refs, merchant, suggestedCategory, confidence, checked }]
+      running: false
+    };
+
+    function getGeminiApiKey() {
+      return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+    }
+
+    function getGeminiSearchEnabled() {
+      const v = localStorage.getItem(GEMINI_SEARCH_STORAGE);
+      return v === null ? true : v === 'true';
+    }
+
+    function initGeminiSettingsUI() {
+      const key = getGeminiApiKey();
+      const input = document.getElementById('gemini-api-key-input');
+      const badge = document.getElementById('ai-key-status-badge');
+      const toggle = document.getElementById('gemini-web-search-toggle');
+      if (input) input.value = key ? '••••••••••••••••' : '';
+      if (badge) {
+        if (key) {
+          badge.textContent = 'Configurada ✓';
+          badge.className = 'px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold';
+        } else {
+          badge.textContent = 'Não configurada';
+          badge.className = 'px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[10px] font-semibold';
+        }
+      }
+      if (toggle) toggle.checked = getGeminiSearchEnabled();
+    }
+
+    function saveGeminiApiKeyFromSettings() {
+      const input = document.getElementById('gemini-api-key-input');
+      if (!input) return;
+      const val = input.value.trim();
+      if (!val || val.startsWith('••')) {
+        showToast('Cole uma API Key válida do Google AI Studio.', 'info');
+        return;
+      }
+      localStorage.setItem(GEMINI_KEY_STORAGE, val);
+      initGeminiSettingsUI();
+      showToast('API Key do Gemini salva localmente no navegador!', 'success');
+    }
+
+    function clearGeminiApiKey() {
+      localStorage.removeItem(GEMINI_KEY_STORAGE);
+      initGeminiSettingsUI();
+      showToast('API Key removida deste navegador.', 'info');
+    }
+
+    function saveGeminiSearchPref() {
+      const toggle = document.getElementById('gemini-web-search-toggle');
+      if (toggle) localStorage.setItem(GEMINI_SEARCH_STORAGE, String(toggle.checked));
+    }
+
+    function showAiView(view) {
+      ['ai-cat-setup', 'ai-cat-loading', 'ai-cat-error', 'ai-cat-results'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', id !== view);
+      });
+      const applyBtn = document.getElementById('ai-cat-apply-btn');
+      if (applyBtn) applyBtn.classList.toggle('hidden', view !== 'ai-cat-results');
+    }
+
+    function showAiSetupView() {
+      const keyInput = document.getElementById('ai-modal-key-input');
+      if (keyInput) keyInput.value = '';
+      showAiView('ai-cat-setup');
+      const footer = document.getElementById('ai-cat-footer-summary');
+      if (footer) footer.textContent = 'Chave salva exclusivamente no localStorage do seu navegador.';
+    }
+
+    function saveKeyAndStartAi() {
+      const keyInput = document.getElementById('ai-modal-key-input');
+      const val = keyInput ? keyInput.value.trim() : '';
+      if (!val || val.length < 15) {
+        showToast('Cole uma API Key válida do Google AI Studio (AIza...).', 'error');
+        return;
+      }
+      localStorage.setItem(GEMINI_KEY_STORAGE, val);
+      initGeminiSettingsUI();
+      runAiCategorization();
+    }
+
+    function collectOutrosGroups(mode) {
+      const map = new Map();
+      const addItem = (desc, amount, ref) => {
+        const clean = cleanDescriptionForRule(desc) || normalizeText(desc);
+        const key = clean || normalizeText(desc) || 'DESCONHECIDO';
+        if (!map.has(key)) {
+          map.set(key, {
+            key,
+            sampleDesc: desc,
+            count: 0,
+            totalAmount: 0,
+            refs: [],
+            merchant: '',
+            suggestedCategory: 'Outros',
+            confidence: 'baixa',
+            checked: false
+          });
+        }
+        const g = map.get(key);
+        g.count++;
+        g.totalAmount += Number(amount) || 0;
+        g.refs.push(ref);
+      };
+
+      if (mode === 'preview') {
+        pendingBatches.forEach((b, bIdx) => {
+          (b.processedItems || []).forEach((it, iIdx) => {
+            if (it.type === 'despesa' && it.category === 'Outros') {
+              addItem(it.description, it.amount, { bIdx, iIdx });
+            }
+          });
+        });
+      } else {
+        (state.transactions || []).forEach(tx => {
+          if (tx.type === 'despesa' && tx.category === 'Outros') {
+            addItem(tx.description, tx.amount, { id: tx.id });
+          }
+        });
+      }
+      return Array.from(map.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+    }
+
+    function openAiCategorizeModal(mode) {
+      aiCatState.mode = mode;
+      aiCatState.groups = collectOutrosGroups(mode);
+
+      if (!aiCatState.groups.length) {
+        showToast('Nenhum gasto na categoria "Outros" para classificar!', 'info');
+        return;
+      }
+
+      const modal = document.getElementById('ai-cat-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const totalTxs = aiCatState.groups.reduce((s, g) => s + g.count, 0);
+      const subtitle = document.getElementById('ai-cat-subtitle');
+      if (subtitle) {
+        subtitle.textContent = `${aiCatState.groups.length} estabelecimento(s) único(s) (${totalTxs} lançamento(s)) em "Outros" — ${mode === 'preview' ? 'Pré-visualização da importação' : 'Lançamentos salvos'}.`;
+      }
+      lucide.createIcons();
+
+      if (!getGeminiApiKey()) {
+        showAiSetupView();
+      } else {
+        runAiCategorization();
+      }
+    }
+
+    function closeAiCategorizeModal() {
+      const modal = document.getElementById('ai-cat-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function buildUserHistoryExamples() {
+      const seen = new Set();
+      const examples = [];
+      for (const tx of (state.transactions || [])) {
+        if (tx.type !== 'despesa' || !tx.category || tx.category === 'Outros') continue;
+        if (!AI_EXPENSE_CATEGORIES.includes(tx.category)) continue;
+        const clean = cleanDescriptionForRule(tx.description);
+        if (!clean || seen.has(clean)) continue;
+        seen.add(clean);
+        examples.push(`${clean} => ${tx.category}`);
+        if (examples.length >= 35) break;
+      }
+      return examples;
+    }
+
+    function parseGeminiJsonArray(rawText) {
+      if (!rawText) throw new Error('Resposta vazia da IA.');
+      let cleaned = rawText.trim();
+      const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenceMatch) cleaned = fenceMatch[1].trim();
+      const start = cleaned.indexOf('[');
+      const end = cleaned.lastIndexOf(']');
+      if (start === -1 || end === -1 || end <= start) {
+        throw new Error('A IA não retornou uma lista JSON válida.');
+      }
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+
+    async function callGeminiBatch(apiKey, batchGroups, userExamples, useSearch) {
+      const categoriesList = AI_EXPENSE_CATEGORIES.join(', ');
+      const itemsText = batchGroups.map((g, idx) =>
+        `${idx}|${g.sampleDesc}|${g.key}|R$ ${g.totalAmount.toFixed(2)} (${g.count}x)`
+      ).join('\n');
+
+      const prompt = [
+        'Você é um assistente financeiro brasileiro especialista em extratos bancários e faturas de cartão (Itaú e BTG Pactual, região de São Paulo - SP).',
+        `Classifique cada lançamento abaixo em EXATAMENTE UMA das categorias permitidas: [${categoriesList}].`,
+        'Use seu conhecimento e busca na web (se disponível) para identificar nomes truncados (ex: "PAY TATU" = Tatu Bola Bar, "Astro R P E D L Epp" = Astro Rei Panificadora, "PIX QRS ARINELLA BA" = Rede Arinella Postos, "Z.A. DIGITA" = Zona Azul Digital SP, "G1ai101m" = Google One AI).',
+        'Se for pessoa física sem contexto claro, CNPJ numérico ou nome impossível de identificar, mantenha "Outros" com confiança "baixa".',
+        userExamples.length ? `Exemplos de como este usuário já categoriza seus gastos:\n${userExamples.join('\n')}` : '',
+        'Itens (formato: idx|descricao_original|nome_limpo|valor_total):',
+        itemsText,
+        'Responda APENAS com um array JSON válido (sem texto extra) no formato:',
+        '[{"idx":0,"merchant":"Nome provável do estabelecimento e breve ramo","category":"Categoria exata da lista","confidence":"alta|media|baixa"}]'
+      ].filter(Boolean).join('\n\n');
+
+      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      let lastErr = null;
+
+      for (const model of models) {
+        const searchModes = useSearch ? [true, false] : [false];
+        for (const withSearch of searchModes) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const body = {
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.1 }
+          };
+          if (withSearch) {
+            body.tools = [{ google_search: {} }];
+          } else {
+            body.generationConfig.responseMimeType = 'application/json';
+          }
+
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+
+          if (!resp.ok) {
+            const errJson = await resp.json().catch(() => ({}));
+            const msg = (errJson.error && errJson.error.message) || `HTTP ${resp.status}`;
+            lastErr = new Error(`${model}: ${msg}`);
+            if (resp.status === 401 || resp.status === 403) throw lastErr; // Invalid key, fail fast
+            continue;
+          }
+
+          const json = await resp.json();
+          const parts = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts) || [];
+          const text = parts.map(p => p.text || '').join('\n');
+          return parseGeminiJsonArray(text);
+        }
+      }
+      throw lastErr || new Error('Falha ao consultar a API do Gemini.');
+    }
+
+    async function runAiCategorization() {
+      const apiKey = getGeminiApiKey();
+      if (!apiKey) {
+        showAiSetupView();
+        return;
+      }
+      if (aiCatState.running) return;
+      aiCatState.running = true;
+      showAiView('ai-cat-loading');
+
+      const loadingText = document.getElementById('ai-cat-loading-text');
+      const footer = document.getElementById('ai-cat-footer-summary');
+      if (footer) footer.textContent = 'Processando...';
+
+      try {
+        const useSearch = getGeminiSearchEnabled();
+        const userExamples = buildUserHistoryExamples();
+        const chunkSize = 40;
+        const totalChunks = Math.ceil(aiCatState.groups.length / chunkSize);
+
+        for (let c = 0; c < totalChunks; c++) {
+          const start = c * chunkSize;
+          const batch = aiCatState.groups.slice(start, start + chunkSize);
+          if (loadingText) {
+            loadingText.textContent = totalChunks > 1
+              ? `Consultando Gemini${useSearch ? ' com busca na Web' : ''} (lote ${c + 1} de ${totalChunks})...`
+              : `Consultando Gemini${useSearch ? ' com busca na Web' : ''} para ${batch.length} estabelecimento(s)...`;
+          }
+          const parsed = await callGeminiBatch(apiKey, batch, userExamples, useSearch);
+          if (Array.isArray(parsed)) {
+            for (const row of parsed) {
+              const idx = Number(row.idx);
+              if (Number.isInteger(idx) && batch[idx]) {
+                const cat = AI_EXPENSE_CATEGORIES.includes(row.category) ? row.category : 'Outros';
+                const conf = ['alta', 'media', 'baixa'].includes(String(row.confidence || '').toLowerCase())
+                  ? String(row.confidence).toLowerCase()
+                  : 'baixa';
+                batch[idx].merchant = String(row.merchant || '').trim() || 'Não identificado';
+                batch[idx].suggestedCategory = cat;
+                batch[idx].confidence = conf;
+                batch[idx].checked = (conf === 'alta' && cat !== 'Outros');
+              }
+            }
+          }
+        }
+
+        // Sort results: Alta first, then Média, then Baixa, then by value desc
+        const confOrder = { alta: 0, media: 1, baixa: 2 };
+        aiCatState.groups.sort((a, b) => {
+          const oa = a.suggestedCategory === 'Outros' ? 3 : (confOrder[a.confidence] ?? 2);
+          const ob = b.suggestedCategory === 'Outros' ? 3 : (confOrder[b.confidence] ?? 2);
+          return (oa - ob) || (b.totalAmount - a.totalAmount);
+        });
+
+        renderAiResults();
+        showAiView('ai-cat-results');
+      } catch (err) {
+        console.error(err);
+        const errEl = document.getElementById('ai-cat-error-msg');
+        if (errEl) errEl.textContent = err.message || 'Erro inesperado ao conectar ao Gemini.';
+        if (footer) footer.textContent = 'Verifique sua API Key ou tente novamente.';
+        showAiView('ai-cat-error');
+      } finally {
+        aiCatState.running = false;
+      }
+    }
+
+    function renderAiResults() {
+      const tbody = document.getElementById('ai-cat-tbody');
+      if (!tbody) return;
+      const catOptions = AI_EXPENSE_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
+
+      tbody.innerHTML = aiCatState.groups.map((g, i) => {
+        const badgeCls = g.confidence === 'alta'
+          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+          : g.confidence === 'media'
+            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            : 'bg-slate-800 text-slate-400 border-slate-700';
+        const confLabel = g.confidence === 'alta' ? 'Alta' : (g.confidence === 'media' ? 'Média' : 'Baixa');
+        return `
+          <tr class="hover:bg-[#0c2119]/60 transition">
+            <td class="py-2.5 px-3 text-center">
+              <input type="checkbox" ${g.checked ? 'checked' : ''} onchange="toggleAiRow(${i}, this.checked)" class="rounded border-emerald-600/50 bg-[#040d09] text-emerald-500 focus:ring-emerald-500 cursor-pointer" />
+            </td>
+            <td class="py-2.5 px-3">
+              <div class="font-semibold text-white">${g.sampleDesc}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${g.count}x • ${formatBRL(g.totalAmount)}</div>
+            </td>
+            <td class="py-2.5 px-3 text-slate-300">${g.merchant || '<span class="text-slate-500 italic">Não identificado</span>'}</td>
+            <td class="py-2.5 px-3">
+              <select onchange="changeAiRowCategory(${i}, this.value)" class="w-full bg-[#040d09] border border-[#122b20] rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+                ${AI_EXPENSE_CATEGORIES.map(c => `<option value="${c}" ${c === g.suggestedCategory ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="inline-block px-2 py-0.5 rounded-md border text-[10px] font-semibold ${badgeCls}">${confLabel}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      updateAiFooterSummary();
+    }
+
+    function toggleAiRow(idx, checked) {
+      if (aiCatState.groups[idx]) {
+        aiCatState.groups[idx].checked = checked;
+        updateAiFooterSummary();
+      }
+    }
+
+    function changeAiRowCategory(idx, cat) {
+      const g = aiCatState.groups[idx];
+      if (!g) return;
+      g.suggestedCategory = cat;
+      g.checked = (cat !== 'Outros');
+      renderAiResults();
+    }
+
+    function aiSelectByConfidence(level) {
+      aiCatState.groups.forEach(g => {
+        g.checked = (g.confidence === level && g.suggestedCategory !== 'Outros');
+      });
+      renderAiResults();
+    }
+
+    function aiSelectAll(flag) {
+      aiCatState.groups.forEach(g => {
+        g.checked = flag && g.suggestedCategory !== 'Outros';
+      });
+      renderAiResults();
+    }
+
+    function updateAiFooterSummary() {
+      const selected = aiCatState.groups.filter(g => g.checked && g.suggestedCategory !== 'Outros');
+      const txCount = selected.reduce((s, g) => s + g.count, 0);
+      const totalVal = selected.reduce((s, g) => s + g.totalAmount, 0);
+      const footer = document.getElementById('ai-cat-footer-summary');
+      const applyBtn = document.getElementById('ai-cat-apply-btn');
+      if (footer) {
+        footer.textContent = `${selected.length} estabelecimento(s) marcado(s) • ${txCount} lançamento(s) • ${formatBRL(totalVal)}`;
+      }
+      if (applyBtn) {
+        applyBtn.textContent = `Aplicar Selecionados (${txCount})`;
+        applyBtn.disabled = selected.length === 0;
+        applyBtn.classList.toggle('opacity-50', selected.length === 0);
+      }
+    }
+
+    function applyAiCategorizations() {
+      const selected = aiCatState.groups.filter(g => g.checked && g.suggestedCategory && g.suggestedCategory !== 'Outros');
+      if (!selected.length) return;
+
+      const saveRules = document.getElementById('ai-save-rules-checkbox')?.checked;
+      let updatedTxs = 0;
+      let createdRules = 0;
+
+      for (const g of selected) {
+        if (aiCatState.mode === 'preview') {
+          for (const ref of g.refs) {
+            const it = pendingBatches[ref.bIdx]?.processedItems?.[ref.iIdx];
+            if (it) {
+              it.category = g.suggestedCategory;
+              updatedTxs++;
+            }
+          }
+        } else {
+          for (const ref of g.refs) {
+            const tx = state.transactions.find(t => t.id === ref.id);
+            if (tx) {
+              tx.category = g.suggestedCategory;
+              tx.manualCategory = true;
+              syncTypeWithCategory(tx);
+              updatedTxs++;
+            }
+          }
+        }
+
+        // Optionally create a clean automatic keyword rule (skip numeric-only / too short keys)
+        if (saveRules && g.key && g.key.length >= 4 && !/^\d[\d.\s/-]*$/.test(g.key)) {
+          const exists = state.rules.find(r => normalizeText(r.keyword) === normalizeText(g.key));
+          if (!exists) {
+            state.rules.unshift({ id: uid(), keyword: g.key, category: g.suggestedCategory });
+            createdRules++;
+          }
+        }
+      }
+
+      saveState();
+      closeAiCategorizeModal();
+
+      if (aiCatState.mode === 'preview') {
+        renderImportPreview();
+      } else {
+        if (currentTab === 'transactions') renderTransactions();
+        if (currentTab === 'dashboard') renderDashboard();
+      }
+      if (currentTab === 'import') renderRules();
+
+      const ruleMsg = createdRules > 0 ? ` e ${createdRules} nova(s) regra(s) salva(s)` : '';
+      showToast(`${updatedTxs} lançamento(s) categorizado(s) com IA${ruleMsg}!`, 'success');
+    }
   </script>
 </body>
 </html>
