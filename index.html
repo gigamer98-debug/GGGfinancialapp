@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GGG Financials — Gastos & Investimentos</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
 
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -105,9 +107,7 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
       <!-- Brand -->
       <div class="flex items-center gap-2.5 shrink-0">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 border border-emerald-400/25 flex items-center justify-center shadow-lg shadow-emerald-600/30">
-          <i data-lucide="wallet" class="w-5 h-5 text-white"></i>
-        </div>
+        <img src="logo.png" alt="GGG Financials" class="w-10 h-10 rounded-full object-cover shadow-lg shadow-emerald-600/30 ring-1 ring-[#c9a84c]/40 shrink-0" />
         <div class="hidden sm:block">
           <h1 class="font-bold text-base leading-none text-white tracking-tight">GGG Financials</h1>
           <p class="text-[11px] text-slate-400 mt-0.5">Gastos & Patrimônio</p>
@@ -618,8 +618,8 @@
               <button type="button" onclick="saveGeminiApiKeyFromSettings()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shrink-0">Salvar</button>
             </div>
             <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
-              <input id="gemini-web-search-toggle" type="checkbox" checked onchange="saveGeminiSearchPref()" class="rounded border-emerald-600/50 bg-[#040d09] text-emerald-500 focus:ring-emerald-500" />
-              <span>Ativar busca na Web (Google Search) para identificar estabelecimentos</span>
+              <input id="gemini-web-search-toggle" type="checkbox" onchange="saveGeminiSearchPref()" class="rounded border-emerald-600/50 bg-[#040d09] text-emerald-500 focus:ring-emerald-500" />
+              <span>Busca na Web (mais lento — deixe desmarcado para modo rápido 3–5s)</span>
             </label>
             <div class="flex items-center justify-between gap-2 pt-1 text-[11px]">
               <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-emerald-400 hover:text-emerald-300 underline">Gerar chave gratuita no Google AI Studio &nearr;</a>
@@ -6935,7 +6935,8 @@
 
     function getGeminiSearchEnabled() {
       const v = localStorage.getItem(GEMINI_SEARCH_STORAGE);
-      return v === null ? true : v === 'true';
+      // Default to false (fast JSON mode: ~3-5s per batch, avoids web-search timeouts)
+      return v === 'true';
     }
 
     function initGeminiSettingsUI() {
@@ -7174,28 +7175,40 @@
       ).join('\n');
 
       const prompt = [
-        'Você é um assistente financeiro brasileiro especialista em extratos bancários e faturas de cartão (Itaú e BTG Pactual, região de São Paulo - SP).',
-        `Classifique cada lançamento abaixo em EXATAMENTE UMA das categorias permitidas: [${categoriesList}].`,
-        'Identifique nomes truncados (ex: "PAY TATU" = Tatu Bola Bar, "Astro R P E D L Epp" = Astro Rei Panificadora, "PIX QRS ARINELLA BA" = Rede Arinella Postos, "Z.A. DIGITA" = Zona Azul Digital SP, "G1ai101m" = Google One AI).',
-        'Se for pessoa física sem contexto claro, CNPJ numérico ou nome impossível de identificar, mantenha "Outros" com confiança "baixa".',
-        userExamples.length ? `Exemplos de como este usuário já categoriza seus gastos:\n${userExamples.join('\n')}` : '',
-        'Itens (formato: idx|descricao_original|nome_limpo|valor_total):',
+        'Você é um assistente financeiro brasileiro especialista em extratos bancários e faturas de cartão (Itaú e BTG Pactual, São Paulo - SP).',
+        `Classifique CADA item abaixo em EXATAMENTE UMA categoria permitida: [${categoriesList}].`,
+        'REGRAS IMPORTANTES:',
+        '- NÃO seja excessivamente conservador: classifique com confiança "alta" ou "media" sempre que o nome indicar claramente o ramo (ex.: "Gurume" / "Kzen" = restaurante japonês -> Alimentação; "Ótica Dax" = ótica -> Compras; "Receita Federal" = imposto -> Moradia & Contas; "Pay4Fun" = jogos/apostas -> Lazer; "PAY TATU" = Tatu Bola Bar -> Lazer; "Astro R P E D L Epp" = padaria -> Alimentação; "ARINELLA" / "AGUA FUNDA" = posto -> Transporte; "Z.A. DIGITA" = Zona Azul -> Transporte).',
+        '- Use "Outros" com confiança "baixa" APENAS para nomes de pessoas físicas sem pista, códigos puramente numéricos ou siglas completamente impossíveis de deduzir.',
+        '- Retorne TODOS os índices de 0 até ' + (batchGroups.length - 1) + ' sem pular nenhum.',
+        userExamples.length ? `Padrões já usados por este usuário:\n${userExamples.slice(0, 20).join('; ')}` : '',
+        'Itens (idx|descricao|limpo|valor):',
         itemsText,
-        'Responda APENAS com um array JSON válido (sem texto extra) no formato:',
-        '[{"idx":0,"merchant":"Nome provável do estabelecimento e breve ramo","category":"Categoria exata da lista","confidence":"alta|media|baixa"}]'
-      ].filter(Boolean).join('\n\n');
+        'Retorne SOMENTE um array JSON válido:',
+        '[{"idx":0,"merchant":"Estabelecimento e ramo","category":"Categoria","confidence":"alta|media|baixa"}]'
+      ].filter(Boolean).join('\n');
 
       const models = await discoverGeminiModels(apiKey);
       let lastErr = null;
 
       for (const model of models) {
         const attempts = useSearch
-          ? [{ withSearch: true, noThink: true }, { withSearch: true, noThink: false }, { withSearch: false, noThink: true }, { withSearch: false, noThink: false }]
-          : [{ withSearch: false, noThink: true }, { withSearch: false, noThink: false }];
-        for (const { withSearch, noThink } of attempts) {
+          ? [
+              { withSearch: true, thinkMode: 'minimal' },
+              { withSearch: false, thinkMode: 'zero' },
+              { withSearch: false, thinkMode: 'none' }
+            ]
+          : [
+              { withSearch: false, thinkMode: 'zero' },
+              { withSearch: false, thinkMode: 'minimal' },
+              { withSearch: false, thinkMode: 'none' }
+            ];
+
+        for (const { withSearch, thinkMode } of attempts) {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const genCfg = { temperature: 0.1 };
-          if (noThink) genCfg.thinkingConfig = { thinkingBudget: 0 };
+          const genCfg = { temperature: 0.1, maxOutputTokens: 4096 };
+          if (thinkMode === 'zero') genCfg.thinkingConfig = { thinkingBudget: 0 };
+          else if (thinkMode === 'minimal') genCfg.thinkingConfig = { thinkingLevel: 'minimal' };
           const body = {
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: genCfg
@@ -7207,7 +7220,7 @@
           }
 
           let resp;
-          const timeoutMs = withSearch ? 45000 : 30000;
+          const timeoutMs = 60000;
           try {
             resp = await fetchWithTimeout(url, {
               method: 'POST',
@@ -7216,7 +7229,7 @@
             }, timeoutMs);
           } catch (fetchErr) {
             if (!aiCatState.running) throw new Error('Cancelado pelo usuário.');
-            lastErr = new Error(`${model}${withSearch ? ' (web)' : ''}: tempo limite excedido (${timeoutMs / 1000}s)`);
+            lastErr = new Error(`${model}${withSearch ? ' (web)' : ''}: tempo limite excedido (60s)`);
             continue;
           }
 
@@ -7259,8 +7272,10 @@
       try {
         const useSearch = getGeminiSearchEnabled();
         const userExamples = buildUserHistoryExamples();
-        const chunkSize = 15;
+        const chunkSize = useSearch ? 12 : 30;
         const totalChunks = Math.ceil(aiCatState.groups.length / chunkSize);
+        let succeededChunks = 0;
+        let lastBatchErr = null;
 
         for (let c = 0; c < totalChunks; c++) {
           if (!aiCatState.running) return;
@@ -7268,25 +7283,37 @@
           const batch = aiCatState.groups.slice(start, start + chunkSize);
           if (loadingText) {
             loadingText.textContent = totalChunks > 1
-              ? `Consultando Gemini${useSearch ? ' (com busca Web)' : ''} — lote ${c + 1} de ${totalChunks} (${Math.min(start + batch.length, aiCatState.groups.length)}/${aiCatState.groups.length})...`
-              : `Consultando Gemini${useSearch ? ' (com busca Web)' : ''} para ${batch.length} estabelecimento(s)...`;
+              ? `Consultando Gemini${useSearch ? ' (Web)' : ' (Modo Rápido)'} — lote ${c + 1} de ${totalChunks} (${Math.min(start + batch.length, aiCatState.groups.length)}/${aiCatState.groups.length})...`
+              : `Consultando Gemini${useSearch ? ' (Web)' : ' (Modo Rápido)'} para ${batch.length} estabelecimento(s)...`;
           }
-          const parsed = await callGeminiBatch(apiKey, batch, userExamples, useSearch);
-          if (Array.isArray(parsed)) {
-            for (const row of parsed) {
-              const idx = Number(row.idx);
-              if (Number.isInteger(idx) && batch[idx]) {
-                const cat = AI_EXPENSE_CATEGORIES.includes(row.category) ? row.category : 'Outros';
-                const conf = ['alta', 'media', 'baixa'].includes(String(row.confidence || '').toLowerCase())
-                  ? String(row.confidence).toLowerCase()
-                  : 'baixa';
-                batch[idx].merchant = String(row.merchant || '').trim() || 'Não identificado';
-                batch[idx].suggestedCategory = cat;
-                batch[idx].confidence = conf;
-                batch[idx].checked = (conf === 'alta' && cat !== 'Outros');
+          try {
+            const parsed = await callGeminiBatch(apiKey, batch, userExamples, useSearch);
+            if (Array.isArray(parsed)) {
+              succeededChunks++;
+              for (const row of parsed) {
+                const idx = Number(row.idx);
+                if (Number.isInteger(idx) && batch[idx]) {
+                  const cat = AI_EXPENSE_CATEGORIES.includes(row.category) ? row.category : 'Outros';
+                  const conf = ['alta', 'media', 'baixa'].includes(String(row.confidence || '').toLowerCase())
+                    ? String(row.confidence).toLowerCase()
+                    : 'baixa';
+                  batch[idx].merchant = String(row.merchant || '').trim() || 'Não identificado';
+                  batch[idx].suggestedCategory = cat;
+                  batch[idx].confidence = conf;
+                  batch[idx].checked = (conf === 'alta' && cat !== 'Outros');
+                }
               }
             }
+          } catch (batchErr) {
+            if (!aiCatState.running) return;
+            lastBatchErr = batchErr;
+            if (/401|403|API key/i.test(batchErr.message || '')) throw batchErr;
           }
+        }
+
+        if (succeededChunks === 0 && lastBatchErr) throw lastBatchErr;
+        if (lastBatchErr && succeededChunks > 0) {
+          showToast(`Análise parcial: ${succeededChunks} de ${totalChunks} lotes concluídos.`, 'info');
         }
 
         // Sort results: Alta first, then Média, then Baixa, then by value desc
