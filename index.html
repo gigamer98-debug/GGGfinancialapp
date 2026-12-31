@@ -7740,6 +7740,74 @@
       return all;
     }
 
+    function mergeExpensesStates(primary, secondary) {
+      const p = primary || {};
+      const s = secondary || {};
+      const txMap = new Map();
+      const addTx = (t) => {
+        if (!t || !t.date) return;
+        const k = t.hash || t.id;
+        if (!txMap.has(k)) txMap.set(k, t);
+      };
+      (p.transactions || []).forEach(addTx);
+      (s.transactions || []).forEach(addTx);
+
+      const ruleMap = new Map();
+      const addRule = (r) => {
+        if (!r || !r.keyword) return;
+        const k = normalizeText(r.keyword);
+        if (!ruleMap.has(k)) ruleMap.set(k, r);
+      };
+      (p.rules || []).forEach(addRule);
+      (s.rules || []).forEach(addRule);
+
+      const upMap = new Map();
+      const addUp = (u) => {
+        if (!u || !u.id) return;
+        if (!upMap.has(u.id)) upMap.set(u.id, u);
+      };
+      (p.uploads || []).forEach(addUp);
+      (s.uploads || []).forEach(addUp);
+
+      return {
+        transactions: Array.from(txMap.values()),
+        rules: ruleMap.size ? Array.from(ruleMap.values()) : getDefaultRules(),
+        uploads: Array.from(upMap.values()).sort((a, b) => new Date(b.uploadedAt || 0) - new Date(a.uploadedAt || 0)),
+        _migratedCategoriesV1: true,
+        _migratedPixRecebidoV1: true,
+        _migratedNovViagensV1: true,
+        _migratedMayJunViagensV1: true
+      };
+    }
+
+    function mergeInvestmentsStates(primary, secondary) {
+      const merged = {};
+      const applySnaps = (src) => {
+        const snaps = (src && src.snapshots) || {};
+        for (const [m, snap] of Object.entries(snaps)) {
+          if (!snap || !snap.brokers) continue;
+          if (!merged[m]) merged[m] = { month: snap.month || m, brokers: {} };
+          for (const [bk, bd] of Object.entries(snap.brokers)) {
+            if (!bd) continue;
+            if (!merged[m].brokers[bk]) merged[m].brokers[bk] = bd;
+          }
+        }
+      };
+      applySnaps(primary);
+      applySnaps(secondary);
+      return { snapshots: merged };
+    }
+
+    async function deleteStaleIds(table, userId, keepIdsSet) {
+      const existing = await fetchAllRows(table, userId);
+      const toDelete = existing.map(r => r.id).filter(id => !keepIdsSet.has(id));
+      for (let i = 0; i < toDelete.length; i += 200) {
+        const chunk = toDelete.slice(i, i + 200);
+        const { error } = await supabaseClient.from(table).delete().eq('user_id', userId).in('id', chunk);
+        if (error) throw new Error(`${table} delete: ${error.message}`);
+      }
+    }
+
     async function pushRelationalCloud(userId, nowIso) {
       // 1. Uploads
       const uploadRows = [];
@@ -7815,18 +7883,22 @@
       // 4. Investment snapshots & 5. Investment assets
       const snapRows = [];
       const assetRows = [];
+      const keepSnapKeys = new Set();
+      const keepAssetKeys = new Set();
       const snapshotsObj = (invState && invState.snapshots) || {};
       for (const [monthKey, snap] of Object.entries(snapshotsObj)) {
         if (!snap || !snap.brokers) continue;
         const month = String(snap.month || monthKey);
         for (const [broker, bd] of Object.entries(snap.brokers)) {
           if (!bd) continue;
+          const bk = String(broker);
+          keepSnapKeys.add(`${month}::${bk}`);
           const summaryCopy = Object.assign({}, bd.summary || {});
           if (bd.dividends !== undefined) summaryCopy._dividends = bd.dividends;
           snapRows.push({
             user_id: userId,
             month,
-            broker: String(broker),
+            broker: bk,
             file_name: String(bd.fileName || ''),
             imported_at: bd.importedAt || nowIso,
             currency: String(bd.currency || 'BRL'),
@@ -7839,17 +7911,18 @@
 
           const seenAssetIds = new Set();
           for (const a of (bd.assets || [])) {
-            let assetId = String(a.id || `${broker}::${a.code || a.name || uid()}`);
+            let assetId = String(a.id || `${bk}::${a.code || a.name || uid()}`);
             if (seenAssetIds.has(assetId)) {
               let k = 2;
               while (seenAssetIds.has(`${assetId}__${k}`)) k++;
               assetId = `${assetId}__${k}`;
             }
             seenAssetIds.add(assetId);
+            keepAssetKeys.add(`${month}::${bk}::${assetId}`);
             assetRows.push({
               user_id: userId,
               month,
-              broker: String(broker),
+              broker: bk,
               asset_id: assetId,
               asset_class: String(a.assetClass || 'Outros'),
               name: String(a.name || 'Ativo'),
@@ -7874,19 +7947,32 @@
         }
       }
 
-      // Clean replace per table so deletions (uploads/txs/rules/snapshots) also sync cleanly
-      // Order respects FK: investment_assets -> investment_snapshots
-      await supabaseClient.from('investment_assets').delete().eq('user_id', userId);
-      await supabaseClient.from('investment_snapshots').delete().eq('user_id', userId);
-      await supabaseClient.from('transactions').delete().eq('user_id', userId);
-      await supabaseClient.from('categorization_rules').delete().eq('user_id', userId);
-      await supabaseClient.from('uploads').delete().eq('user_id', userId);
-
+      // SAFE ORDER: Upsert FIRST (never wipe before write succeeds!)
       if (uploadRows.length) await upsertInChunks('uploads', uploadRows, 'user_id,id');
-      if (ruleRows.length) await upsertInChunks('categorization_rules', ruleRows, 'user_id,id');
-      if (txRows.length) await upsertInChunks('transactions', txRows, 'user_id,id');
+      if (ruleRows.length) await upsertInChunks('categorization_rules', ruleRows, 'user_id,keyword');
+      if (txRows.length) await upsertInChunks('transactions', txRows, 'user_id,hash');
       if (snapRows.length) await upsertInChunks('investment_snapshots', snapRows, 'user_id,month,broker');
       if (assetRows.length) await upsertInChunks('investment_assets', assetRows, 'user_id,month,broker,asset_id');
+
+      // After upserts succeed, remove only rows deleted locally
+      await deleteStaleIds('uploads', userId, seenUploadIds);
+      await deleteStaleIds('transactions', userId, seenTxIds);
+      await deleteStaleIds('categorization_rules', userId, seenRuleIds);
+
+      const existingAssets = await fetchAllRows('investment_assets', userId);
+      for (const ea of existingAssets) {
+        if (!keepAssetKeys.has(`${ea.month}::${ea.broker}::${ea.asset_id}`)) {
+          await supabaseClient.from('investment_assets').delete()
+            .eq('user_id', userId).eq('month', ea.month).eq('broker', ea.broker).eq('asset_id', ea.asset_id);
+        }
+      }
+      const existingSnaps = await fetchAllRows('investment_snapshots', userId);
+      for (const es of existingSnaps) {
+        if (!keepSnapKeys.has(`${es.month}::${es.broker}`)) {
+          await supabaseClient.from('investment_snapshots').delete()
+            .eq('user_id', userId).eq('month', es.month).eq('broker', es.broker);
+        }
+      }
 
       // Keep legacy shadow backup updated if table exists (best-effort)
       try {
@@ -8029,6 +8115,11 @@
         const useRelational = await detectRelationalSchema();
 
         if (mode === 'push') {
+          if (!localHas) {
+            updateCloudHeaderUI('synced');
+            if (!silent) showToast('Seus dados locais estão zerados — nada foi sobrescrito na nuvem. Restaure seu backup JSON ou clique em "Nuvem → Local".', 'info');
+            return;
+          }
           const nowIso = new Date().toISOString();
           if (useRelational) {
             await pushRelationalCloud(userId, nowIso);
@@ -8047,13 +8138,26 @@
           try { localStorage.setItem(LOCAL_EDIT_TS_KEY, nowIso); } catch {}
           updateCloudHeaderUI('synced');
           refreshAuthModalUI();
-          if (!silent) showToast(useRelational ? 'Dados sincronizados nas 5 tabelas do Supabase!' : 'Dados enviados para a nuvem com sucesso!', 'success');
+          if (!silent) showToast(useRelational ? `Sincronizado nas 5 tabelas (${(state.transactions || []).length} lançamentos, ${Object.keys((invState && invState.snapshots) || {}).length} meses)!` : 'Dados enviados para a nuvem com sucesso!', 'success');
           return;
         }
 
         let row = null;
         if (useRelational) {
           row = await pullRelationalCloud(userId);
+          // Fallback: if 5 relational tables are still empty, check legacy user_financial_data
+          if (!hasMeaningfulData(row.expenses_data, row.investments_data)) {
+            try {
+              const { data: legacy } = await supabaseClient
+                .from('user_financial_data')
+                .select('expenses_data, investments_data, updated_at')
+                .eq('user_id', userId)
+                .maybeSingle();
+              if (legacy && hasMeaningfulData(legacy.expenses_data, legacy.investments_data)) {
+                row = legacy;
+              }
+            } catch {}
+          }
         } else {
           const { data, error: fetchErr } = await supabaseClient
             .from('user_financial_data')
@@ -8077,7 +8181,7 @@
           return;
         }
 
-        // mode === 'auto'
+        // mode === 'auto' — NEVER overwrite non-empty local data with empty cloud; MERGE when both exist!
         if (!cloudHas && localHas) {
           await syncWithCloud('push', silent);
         } else if (cloudHas && !localHas) {
@@ -8086,12 +8190,19 @@
         } else if (cloudHas && localHas) {
           const cloudTs = new Date(row.updated_at || 0).getTime();
           const localTs = new Date(localStorage.getItem(LOCAL_EDIT_TS_KEY) || 0).getTime();
-          if (cloudTs > localTs + 5000) {
-            applyCloudPayload(row);
-            if (!silent) showToast('Dados mais recentes carregados da nuvem!', 'success');
-          } else {
-            await syncWithCloud('push', silent);
-          }
+          const primaryExp = localTs >= cloudTs ? state : row.expenses_data;
+          const secondaryExp = localTs >= cloudTs ? row.expenses_data : state;
+          const primaryInv = localTs >= cloudTs ? invState : row.investments_data;
+          const secondaryInv = localTs >= cloudTs ? row.investments_data : invState;
+          const mergedExp = mergeExpensesStates(primaryExp, secondaryExp);
+          const mergedInv = mergeInvestmentsStates(primaryInv, secondaryInv);
+          applyCloudPayload({
+            expenses_data: mergedExp,
+            investments_data: mergedInv,
+            updated_at: new Date().toISOString()
+          });
+          await syncWithCloud('push', true);
+          if (!silent) showToast('Dados mesclados e sincronizados com segurança!', 'success');
         } else {
           lastCloudSyncAt = new Date().toISOString();
           updateCloudHeaderUI('synced');
