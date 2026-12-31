@@ -7,10 +7,10 @@
   <link rel="icon" type="image/png" href="logo.png?v=2" />
   <link rel="apple-touch-icon" href="logo.png?v=2" />
 
-  <!-- Google Fonts: Inter -->
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -19,7 +19,10 @@
       darkMode: 'class',
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+          },
           colors: {
             bgbase: '#040d09',
             cardbg: '#081812',
@@ -86,24 +89,178 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
+    :root {
+      --rolex-green: #006039;
+      --rolex-emerald: #2fa06e;
+      --rolex-gold: #c9a84c;
+    }
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #040d09;
-      color: #f1f5f9;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background-color: #030b08;
+      background-image:
+        radial-gradient(ellipse 85% 45% at 50% -12%, rgba(0, 96, 57, 0.28), transparent 65%),
+        radial-gradient(ellipse 45% 32% at 88% 0%, rgba(201, 168, 76, 0.08), transparent 60%),
+        radial-gradient(ellipse 55% 40% at 8% 100%, rgba(0, 76, 45, 0.14), transparent 70%);
+      background-attachment: fixed;
+      color: #f4f8f5;
+    }
+    /* Frosted Glassmorphism across all cards & panels */
+    .bg-\[\#081812\].rounded-2xl,
+    .glass-card {
+      background: linear-gradient(155deg, rgba(10, 31, 23, 0.74) 0%, rgba(5, 17, 12, 0.84) 100%) !important;
+      backdrop-filter: blur(18px) saturate(135%);
+      -webkit-backdrop-filter: blur(18px) saturate(135%);
+      border-color: rgba(47, 160, 110, 0.18);
+      box-shadow:
+        0 12px 32px -14px rgba(0, 0, 0, 0.7),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    }
+    .bg-\[\#081812\].rounded-2xl:hover {
+      border-color: rgba(47, 160, 110, 0.30);
+    }
+    /* Rolex Green hero gradient for primary balance & patrimony KPIs */
+    .kpi-rolex-hero {
+      background: linear-gradient(140deg, rgba(0, 96, 57, 0.32) 0%, rgba(8, 28, 20, 0.86) 58%, rgba(5, 17, 12, 0.92) 100%) !important;
+      border-color: rgba(47, 160, 110, 0.38) !important;
+      box-shadow:
+        0 14px 36px -12px rgba(0, 96, 57, 0.35),
+        inset 0 1px 0 rgba(146, 209, 181, 0.16) !important;
+    }
+    .kpi-gold-accent {
+      background: linear-gradient(140deg, rgba(201, 168, 76, 0.14) 0%, rgba(8, 24, 18, 0.84) 60%, rgba(5, 17, 12, 0.9) 100%) !important;
+      border-color: rgba(201, 168, 76, 0.32) !important;
+      box-shadow:
+        0 12px 30px -14px rgba(201, 168, 76, 0.18),
+        inset 0 1px 0 rgba(230, 201, 117, 0.14) !important;
+    }
+    /* Crisp tabular numerals for financial values */
+    .tabular-nums,
+    [id^="kpi-"],
+    [id^="inv-kpi-"],
+    [id^="orig-"],
+    table td {
+      font-variant-numeric: tabular-nums;
+    }
+    [id^="kpi-income"],
+    [id^="kpi-expense"],
+    [id^="kpi-balance"],
+    [id^="kpi-savings"],
+    [id^="kpi-net-invest"],
+    #inv-kpi-net,
+    #inv-kpi-var-brl,
+    #inv-kpi-flow,
+    #inv-kpi-ret-month,
+    #inv-kpi-ret-cum {
+      letter-spacing: -0.025em;
+    }
+    /* Glass inputs & selects */
+    select, input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"] {
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    select:focus, input:focus {
+      box-shadow: 0 0 0 3px rgba(0, 96, 57, 0.22);
+    }
+    /* Welcome auth backdrop */
+    .welcome-auth-bg {
+      background-color: #030b08;
+      background-image:
+        radial-gradient(circle at 50% 18%, rgba(0, 96, 57, 0.34), transparent 52%),
+        radial-gradient(circle at 82% 82%, rgba(201, 168, 76, 0.10), transparent 46%),
+        radial-gradient(circle at 18% 80%, rgba(0, 76, 45, 0.18), transparent 50%);
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #040d09; }
+    ::-webkit-scrollbar-track { background: #030b08; }
     ::-webkit-scrollbar-thumb { background: #1c3b2d; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #006039; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-100">
 
   <!-- Toast Container -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-md w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- DEDICATED FULL-SCREEN LOGIN / SIGNUP SCREEN (FIRST-TIME / SIGNED OUT) -->
+  <!-- ===================================================================== -->
+  <div id="welcome-auth-screen" class="hidden fixed inset-0 z-40 welcome-auth-bg overflow-y-auto">
+    <div class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+      <div class="w-full max-w-md space-y-6">
+        <!-- Brand Header -->
+        <div class="text-center space-y-3">
+          <div class="relative inline-flex items-center justify-center">
+            <div class="absolute -inset-2 rounded-full bg-gradient-to-tr from-emerald-600/40 via-[#c9a84c]/30 to-emerald-400/20 blur-xl"></div>
+            <img src="logo.png?v=2" alt="GGG Financials" class="relative w-20 h-20 rounded-full object-cover shadow-2xl shadow-emerald-950/80 ring-1 ring-[#c9a84c]/40" />
+          </div>
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">GGG Financials</h1>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">Controle de gastos, investimentos e evolução patrimonial em um só lugar.</p>
+          </div>
+        </div>
+
+        <!-- Glassmorphism Auth Card -->
+        <div class="glass-card border border-emerald-500/25 rounded-2xl p-6 sm:p-7 space-y-5">
+          <!-- Mode Switcher -->
+          <div class="grid grid-cols-2 gap-1 bg-[#030b08]/80 p-1 rounded-xl border border-emerald-900/60 text-xs font-semibold">
+            <button type="button" id="welcome-tab-login" onclick="switchWelcomeAuthMode('login')" class="py-2.5 rounded-lg bg-gradient-to-r from-[#006039] to-[#007a49] text-white shadow-md shadow-emerald-950/50 transition">
+              Fazer Login
+            </button>
+            <button type="button" id="welcome-tab-signup" onclick="switchWelcomeAuthMode('signup')" class="py-2.5 rounded-lg text-slate-400 hover:text-white transition">
+              Criar Conta
+            </button>
+          </div>
+
+          <form onsubmit="handleWelcomeAuthSubmit(event)" class="space-y-4">
+            <div id="welcome-name-group" class="hidden space-y-1.5">
+              <label for="welcome-name" class="block text-xs font-medium text-slate-300">Seu nome</label>
+              <input id="welcome-name" type="text" autocomplete="name" placeholder="Ex: Giovanni" class="w-full bg-[#030b08]/80 border border-emerald-900/70 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="welcome-email" class="block text-xs font-medium text-slate-300">E-mail</label>
+              <input id="welcome-email" type="email" required autocomplete="email" placeholder="seu@email.com" class="w-full bg-[#030b08]/80 border border-emerald-900/70 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="welcome-password" class="block text-xs font-medium text-slate-300">Senha</label>
+              <input id="welcome-password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mínimo de 6 caracteres" class="w-full bg-[#030b08]/80 border border-emerald-900/70 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+            </div>
+
+            <p id="welcome-feedback" class="hidden text-xs rounded-xl px-3.5 py-2.5"></p>
+
+            <button id="welcome-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-[#006039] via-[#007546] to-[#008550] hover:brightness-110 text-white text-sm font-semibold transition shadow-lg shadow-emerald-900/50 border border-emerald-400/20">
+              Entrar na minha conta
+            </button>
+          </form>
+
+          <!-- Feature Highlights -->
+          <div class="pt-3 border-t border-emerald-900/50 grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-xl bg-[#030b08]/50 border border-emerald-900/40 px-2 py-2">
+              <p class="text-[11px] font-semibold text-emerald-300">Nuvem</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">PC & Celular</p>
+            </div>
+            <div class="rounded-xl bg-[#030b08]/50 border border-emerald-900/40 px-2 py-2">
+              <p class="text-[11px] font-semibold text-[#e6c975]">Patrimônio</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">BTG • Avenue • Clear</p>
+            </div>
+            <div class="rounded-xl bg-[#030b08]/50 border border-emerald-900/40 px-2 py-2">
+              <p class="text-[11px] font-semibold text-emerald-300">IA Gemini</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">Auto-categorias</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-center">
+          <button type="button" onclick="dismissWelcomeAuth()" class="text-xs text-slate-500 hover:text-slate-300 transition underline underline-offset-4">
+            Continuar apenas neste navegador (sem nuvem)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Top Navigation Header -->
-  <header class="sticky top-0 z-30 bg-[#040d09]/90 backdrop-blur border-b border-[#122b20]">
+  <header class="sticky top-0 z-30 bg-[#030b08]/75 backdrop-blur-xl border-b border-emerald-500/15 shadow-[0_8px_32px_rgba(0,0,0,0.45)]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
       <!-- Brand -->
       <div class="flex items-center gap-2.5 shrink-0">
@@ -215,13 +372,13 @@
             <p id="kpi-expense-sub" class="text-xs text-slate-500 mt-1">0 lançamentos</p>
           </div>
 
-          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
-            <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 kpi-rolex-hero">
+            <div class="flex items-center justify-between text-emerald-200/80 text-xs font-medium mb-2">
               <span>QUANTO SOBROU (SALDO)</span>
-              <i data-lucide="piggy-bank" class="w-4 h-4 text-indigo-400"></i>
+              <i data-lucide="piggy-bank" class="w-4 h-4 text-emerald-300"></i>
             </div>
             <p id="kpi-balance" class="text-2xl font-bold text-white">R$ 0,00</p>
-            <p class="text-xs text-slate-500 mt-1">Receitas − Gastos Totais</p>
+            <p class="text-xs text-slate-400 mt-1">Receitas − Gastos Totais</p>
           </div>
 
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
@@ -233,7 +390,7 @@
             <p id="kpi-savings-sub" class="text-xs text-slate-500 mt-1">Da receita total</p>
           </div>
 
-          <div onclick="jumpToFilteredType('aporte_investimento')" title="Clique para ver Aportes de Investimento" class="cursor-pointer bg-[#081812] border border-[#c9a84c]/30 hover:border-[#c9a84c]/60 rounded-2xl p-5 transition">
+          <div onclick="jumpToFilteredType('aporte_investimento')" title="Clique para ver Aportes de Investimento" class="cursor-pointer bg-[#081812] border border-[#c9a84c]/30 hover:border-[#c9a84c]/60 rounded-2xl p-5 transition kpi-gold-accent">
             <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
               <span>NET DE INVESTIMENTOS</span>
               <i data-lucide="landmark" class="w-4 h-4 text-[#e6c975]"></i>
@@ -720,13 +877,13 @@
 
         <!-- 5 KPI Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
-            <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 kpi-rolex-hero">
+            <div class="flex items-center justify-between text-xs font-medium text-emerald-200/80 mb-2">
               <span>PATRIMÔNIO LÍQUIDO</span>
-              <i data-lucide="landmark" class="w-4 h-4 text-emerald-400"></i>
+              <i data-lucide="landmark" class="w-4 h-4 text-emerald-300"></i>
             </div>
             <p id="inv-kpi-net" class="text-2xl font-bold text-white">R$ 0,00</p>
-            <p id="inv-kpi-gross" class="text-xs text-slate-400 mt-1">Bruto: R$ 0,00</p>
+            <p id="inv-kpi-gross" class="text-xs text-slate-300/80 mt-1">Bruto: R$ 0,00</p>
           </div>
 
           <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
@@ -738,7 +895,7 @@
             <p id="inv-kpi-var-sub" class="text-xs text-slate-400 mt-1">0,00% no mês</p>
           </div>
 
-          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5">
+          <div class="bg-[#081812] border border-[#122b20] rounded-2xl p-5 kpi-gold-accent">
             <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-2">
               <span id="inv-kpi-flow-title">ENTRADAS E SAÍDAS</span>
               <i data-lucide="arrow-left-right" class="w-4 h-4 text-[#e6c975]"></i>
@@ -1225,6 +1382,10 @@
         </div>
 
         <form onsubmit="handleAuthSubmit(event)" class="space-y-3">
+          <div id="auth-name-group" class="hidden">
+            <label class="block text-xs text-slate-400 mb-1">Nome</label>
+            <input id="auth-name" type="text" placeholder="Seu nome completo" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">E-mail</label>
             <input id="auth-email" type="email" required placeholder="seu@email.com" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
@@ -1234,7 +1395,7 @@
             <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
           </div>
           <p id="auth-feedback" class="hidden text-xs rounded-xl px-3 py-2"></p>
-          <button id="auth-submit-btn" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition shadow-lg shadow-emerald-600/20">
+          <button id="auth-submit-btn" type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#006039] to-[#008550] hover:brightness-110 text-white text-sm font-semibold transition shadow-lg shadow-emerald-900/40">
             Entrar e Sincronizar
           </button>
         </form>
@@ -1246,13 +1407,18 @@
 
       <!-- Logged-in View -->
       <div id="auth-logged-in" class="hidden space-y-4">
-        <div class="bg-[#040d09] border border-emerald-600/30 rounded-xl p-4 space-y-1.5">
+        <div class="bg-[#040d09]/80 border border-emerald-600/30 rounded-xl p-4 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] uppercase tracking-wide text-slate-400">Conectado como</span>
             <span id="auth-sync-pill" class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold">Sincronizado ✓</span>
           </div>
-          <p id="auth-user-email" class="text-sm font-semibold text-white truncate"></p>
-          <p id="auth-sync-meta" class="text-[11px] text-slate-400"></p>
+          <p id="auth-user-name" class="text-sm font-bold text-white truncate hidden"></p>
+          <p id="auth-user-email" class="text-xs font-medium text-slate-300 truncate"></p>
+          <div id="auth-set-name-row" class="hidden pt-2 flex gap-2">
+            <input id="auth-profile-name-input" type="text" placeholder="Defina seu nome..." class="flex-1 min-w-0 bg-[#081812] border border-emerald-800/70 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+            <button type="button" onclick="saveUserProfileName()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shrink-0">Salvar</button>
+          </div>
+          <p id="auth-sync-meta" class="text-[11px] text-slate-400 pt-1"></p>
         </div>
 
         <div class="grid grid-cols-1 gap-2">
@@ -7506,9 +7672,157 @@
     let supabaseClient = null;
     let currentCloudUser = null;
     let currentAuthMode = 'login';
+    let currentWelcomeAuthMode = 'login';
     let isApplyingCloudPull = false;
     let cloudSyncTimer = null;
     let lastCloudSyncAt = null;
+    const WELCOME_SKIP_KEY = 'ggg_skip_welcome_auth';
+
+    function getUserDisplayName(user) {
+      if (!user) return '';
+      const meta = user.user_metadata || {};
+      return String(meta.full_name || meta.name || '').trim();
+    }
+
+    function getUserFirstName(user) {
+      const full = getUserDisplayName(user);
+      if (!full) return '';
+      return full.split(/\s+/)[0];
+    }
+
+    function showWelcomeAuthScreen(mode = 'login') {
+      const el = document.getElementById('welcome-auth-screen');
+      if (!el) return;
+      switchWelcomeAuthMode(mode);
+      el.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+    }
+
+    function hideWelcomeAuthScreen() {
+      const el = document.getElementById('welcome-auth-screen');
+      if (!el) return;
+      el.classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    function dismissWelcomeAuth() {
+      try { sessionStorage.setItem(WELCOME_SKIP_KEY, '1'); } catch {}
+      hideWelcomeAuthScreen();
+    }
+
+    function switchWelcomeAuthMode(mode) {
+      currentWelcomeAuthMode = mode;
+      const loginTab = document.getElementById('welcome-tab-login');
+      const signupTab = document.getElementById('welcome-tab-signup');
+      const nameGroup = document.getElementById('welcome-name-group');
+      const nameInput = document.getElementById('welcome-name');
+      const passInput = document.getElementById('welcome-password');
+      const submitBtn = document.getElementById('welcome-submit-btn');
+      const fb = document.getElementById('welcome-feedback');
+      if (fb) fb.classList.add('hidden');
+      if (mode === 'login') {
+        if (loginTab) loginTab.className = 'py-2.5 rounded-lg bg-gradient-to-r from-[#006039] to-[#007a49] text-white shadow-md shadow-emerald-950/50 transition';
+        if (signupTab) signupTab.className = 'py-2.5 rounded-lg text-slate-400 hover:text-white transition';
+        if (nameGroup) nameGroup.classList.add('hidden');
+        if (nameInput) nameInput.required = false;
+        if (passInput) passInput.autocomplete = 'current-password';
+        if (submitBtn) submitBtn.textContent = 'Entrar na minha conta';
+      } else {
+        if (signupTab) signupTab.className = 'py-2.5 rounded-lg bg-gradient-to-r from-[#006039] to-[#007a49] text-white shadow-md shadow-emerald-950/50 transition';
+        if (loginTab) loginTab.className = 'py-2.5 rounded-lg text-slate-400 hover:text-white transition';
+        if (nameGroup) nameGroup.classList.remove('hidden');
+        if (nameInput) nameInput.required = true;
+        if (passInput) passInput.autocomplete = 'new-password';
+        if (submitBtn) submitBtn.textContent = 'Criar minha conta';
+      }
+    }
+
+    function showWelcomeFeedback(msg, isError) {
+      const fb = document.getElementById('welcome-feedback');
+      if (!fb) return;
+      fb.textContent = msg;
+      fb.className = isError
+        ? 'text-xs rounded-xl px-3.5 py-2.5 bg-rose-500/15 border border-rose-500/30 text-rose-200'
+        : 'text-xs rounded-xl px-3.5 py-2.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-200';
+      fb.classList.remove('hidden');
+    }
+
+    async function handleWelcomeAuthSubmit(e) {
+      e.preventDefault();
+      if (!supabaseClient) {
+        showWelcomeFeedback('Biblioteca do Supabase não carregou. Recarregue a página.', true);
+        return;
+      }
+      const fullName = (document.getElementById('welcome-name')?.value || '').trim();
+      const email = (document.getElementById('welcome-email')?.value || '').trim();
+      const password = document.getElementById('welcome-password')?.value || '';
+      const submitBtn = document.getElementById('welcome-submit-btn');
+      if (!email || password.length < 6) return;
+      if (currentWelcomeAuthMode === 'signup' && fullName.length < 2) {
+        showWelcomeFeedback('Informe seu nome para criar a conta.', true);
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = currentWelcomeAuthMode === 'login' ? 'Entrando...' : 'Criando conta...';
+      }
+      try {
+        if (currentWelcomeAuthMode === 'login') {
+          const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          currentCloudUser = data.user;
+          hideWelcomeAuthScreen();
+          const first = getUserFirstName(currentCloudUser);
+          showToast(first ? `Bem-vindo de volta, ${first}! Sincronizando...` : 'Login realizado! Sincronizando...', 'success');
+          refreshAuthModalUI();
+          await syncWithCloud('auto', false);
+        } else {
+          const { data, error } = await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: { data: { full_name: fullName } }
+          });
+          if (error) throw error;
+          if (data.session && data.user) {
+            currentCloudUser = data.user;
+            hideWelcomeAuthScreen();
+            showToast(`Bem-vindo, ${fullName.split(/\s+/)[0]}! Conta criada e conectada.`, 'success');
+            refreshAuthModalUI();
+            await syncWithCloud('auto', false);
+          } else {
+            showWelcomeFeedback('Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.', false);
+          }
+        }
+      } catch (err) {
+        showWelcomeFeedback(err.message || 'Erro ao autenticar no Supabase.', true);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = currentWelcomeAuthMode === 'login' ? 'Entrar na minha conta' : 'Criar minha conta';
+        }
+      }
+    }
+
+    async function saveUserProfileName() {
+      if (!supabaseClient || !currentCloudUser) return;
+      const inp = document.getElementById('auth-profile-name-input');
+      const fullName = (inp?.value || '').trim();
+      if (fullName.length < 2) {
+        showToast('Digite um nome válido.', 'warning');
+        return;
+      }
+      try {
+        const { data, error } = await supabaseClient.auth.updateUser({ data: { full_name: fullName } });
+        if (error) throw error;
+        if (data && data.user) currentCloudUser = data.user;
+        updateCloudHeaderUI('synced');
+        refreshAuthModalUI();
+        showToast(`Nome salvo: ${fullName}!`, 'success');
+      } catch (err) {
+        showToast(`Erro ao salvar nome: ${err.message}`, 'error');
+      }
+    }
 
     function initSupabaseAuth() {
       if (!window.supabase || typeof window.supabase.createClient !== 'function') {
@@ -7522,22 +7836,28 @@
         currentCloudUser = session && session.user ? session.user : null;
         refreshAuthModalUI();
         if (currentCloudUser) {
+          hideWelcomeAuthScreen();
           updateCloudHeaderUI('synced');
           if (event === 'SIGNED_IN' || (event === 'INITIAL_SESSION' && currentCloudUser.id !== prevUserId)) {
             await syncWithCloud('auto', true);
           }
         } else {
           updateCloudHeaderUI('logged_out');
+          const skipped = (() => { try { return sessionStorage.getItem(WELCOME_SKIP_KEY) === '1'; } catch { return false; } })();
+          if (!skipped) showWelcomeAuthScreen('login');
         }
       });
 
       supabaseClient.auth.getSession().then(({ data }) => {
         if (data && data.session && data.session.user) {
           currentCloudUser = data.session.user;
+          hideWelcomeAuthScreen();
           updateCloudHeaderUI('synced');
           refreshAuthModalUI();
         } else {
           updateCloudHeaderUI('logged_out');
+          const skipped = (() => { try { return sessionStorage.getItem(WELCOME_SKIP_KEY) === '1'; } catch { return false; } })();
+          if (!skipped) showWelcomeAuthScreen('login');
         }
       }).catch(() => updateCloudHeaderUI('logged_out'));
     }
@@ -7571,7 +7891,8 @@
         }
       } else {
         btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition';
-        lbl.textContent = 'Nuvem ✓';
+        const firstName = getUserFirstName(currentCloudUser);
+        lbl.textContent = firstName ? `${firstName} ✓` : 'Nuvem ✓';
         if (icon) icon.setAttribute('data-lucide', 'cloud');
         if (pill) {
           pill.textContent = 'Sincronizado ✓';
@@ -7601,16 +7922,22 @@
       currentAuthMode = mode;
       const loginTab = document.getElementById('auth-tab-login');
       const signupTab = document.getElementById('auth-tab-signup');
+      const nameGroup = document.getElementById('auth-name-group');
+      const nameInput = document.getElementById('auth-name');
       const submitBtn = document.getElementById('auth-submit-btn');
       const fb = document.getElementById('auth-feedback');
       if (fb) fb.classList.add('hidden');
       if (mode === 'login') {
         if (loginTab) loginTab.className = 'py-2 rounded-lg bg-emerald-600 text-white transition';
         if (signupTab) signupTab.className = 'py-2 rounded-lg text-slate-400 hover:text-white transition';
+        if (nameGroup) nameGroup.classList.add('hidden');
+        if (nameInput) nameInput.required = false;
         if (submitBtn) submitBtn.textContent = 'Entrar e Sincronizar';
       } else {
         if (signupTab) signupTab.className = 'py-2 rounded-lg bg-emerald-600 text-white transition';
         if (loginTab) loginTab.className = 'py-2 rounded-lg text-slate-400 hover:text-white transition';
+        if (nameGroup) nameGroup.classList.remove('hidden');
+        if (nameInput) nameInput.required = true;
         if (submitBtn) submitBtn.textContent = 'Criar Conta Gratuita';
       }
     }
@@ -7628,13 +7955,25 @@
     function refreshAuthModalUI() {
       const outEl = document.getElementById('auth-logged-out');
       const inEl = document.getElementById('auth-logged-in');
+      const nameEl = document.getElementById('auth-user-name');
       const emailEl = document.getElementById('auth-user-email');
+      const setNameRow = document.getElementById('auth-set-name-row');
       const metaEl = document.getElementById('auth-sync-meta');
       if (!outEl || !inEl) return;
 
       if (currentCloudUser) {
         outEl.classList.add('hidden');
         inEl.classList.remove('hidden');
+        const fullName = getUserDisplayName(currentCloudUser);
+        if (nameEl) {
+          if (fullName) {
+            nameEl.textContent = fullName;
+            nameEl.classList.remove('hidden');
+          } else {
+            nameEl.classList.add('hidden');
+          }
+        }
+        if (setNameRow) setNameRow.classList.toggle('hidden', Boolean(fullName));
         if (emailEl) emailEl.textContent = currentCloudUser.email || currentCloudUser.id;
         const txCount = (state.transactions || []).length;
         const invMonths = Object.keys((invState && invState.snapshots) || {}).length;
@@ -7652,10 +7991,15 @@
         showAuthFeedback('Biblioteca do Supabase não carregou. Recarregue a página.', true);
         return;
       }
+      const fullName = (document.getElementById('auth-name')?.value || '').trim();
       const email = (document.getElementById('auth-email')?.value || '').trim();
       const password = document.getElementById('auth-password')?.value || '';
       const submitBtn = document.getElementById('auth-submit-btn');
       if (!email || password.length < 6) return;
+      if (currentAuthMode === 'signup' && fullName.length < 2) {
+        showAuthFeedback('Informe seu nome para criar a conta.', true);
+        return;
+      }
 
       if (submitBtn) {
         submitBtn.disabled = true;
@@ -7666,16 +8010,22 @@
           const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
           if (error) throw error;
           currentCloudUser = data.user;
+          hideWelcomeAuthScreen();
           showToast('Login realizado! Sincronizando com a nuvem...', 'success');
           refreshAuthModalUI();
           await syncWithCloud('auto', false);
           closeAuthModal();
         } else {
-          const { data, error } = await supabaseClient.auth.signUp({ email, password });
+          const { data, error } = await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: { data: { full_name: fullName } }
+          });
           if (error) throw error;
           if (data.session && data.user) {
             currentCloudUser = data.user;
-            showToast('Conta criada e conectada! Enviando seus dados para a nuvem...', 'success');
+            hideWelcomeAuthScreen();
+            showToast(`Bem-vindo, ${fullName.split(/\s+/)[0]}! Enviando seus dados para a nuvem...`, 'success');
             refreshAuthModalUI();
             await syncWithCloud('auto', false);
             closeAuthModal();
@@ -7698,8 +8048,11 @@
       await supabaseClient.auth.signOut();
       currentCloudUser = null;
       lastCloudSyncAt = null;
+      try { sessionStorage.removeItem(WELCOME_SKIP_KEY); } catch {}
       updateCloudHeaderUI('logged_out');
       refreshAuthModalUI();
+      closeAuthModal();
+      showWelcomeAuthScreen('login');
       showToast('Você saiu da conta. Seus dados continuam salvos localmente neste navegador.', 'info');
     }
 
