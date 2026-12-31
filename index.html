@@ -9558,7 +9558,7 @@
       }
 
       // Auto-detect billing month from document text (e.g., "Novembro 2026") if present
-      const monthFromText = detectPortugueseMonthYear(contentSampleText);
+      const monthFromText = extractPtMonthYear(contentSampleText);
       document.getElementById('univ-billing-month').value = monthFromText || '';
 
       renderUniversalMapperPreview();
