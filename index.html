@@ -717,83 +717,78 @@
           <!-- Status Bar (Loading / Error / Info) -->
           <div id="univ-status-bar" class="hidden rounded-xl px-4 py-3 text-xs border flex items-center justify-between gap-3"></div>
 
-          <!-- Adaptive Visual Column Mapper (for CSV / XLS / XLSX) -->
-          <div id="univ-mapper-panel" class="hidden space-y-4 pt-3 border-t border-[#122b20]">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Adaptive Visual Column Mapper + Full Unified Preview (for CSV / XLS / XLSX) -->
+          <div id="univ-mapper-panel" class="hidden space-y-5 pt-4 border-t border-[#122b20]">
+            <!-- Header + Direct Actions (matching Gastos Preview) -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h4 class="text-sm font-semibold text-white">Mapeamento Adaptável: <span id="univ-file-label" class="text-[#e6c975]"></span></h4>
-                <p id="univ-saved-badge" class="text-[11px] text-slate-400 mt-0.5">Colunas detectadas automaticamente — ajuste se precisar e clique em Enviar para Pré-visualização.</p>
+                <h4 class="text-base font-semibold text-white">Pré-visualização da Importação (Adaptável)</h4>
+                <p id="univ-saved-badge" class="text-xs text-slate-400 mt-0.5">Banco e colunas detectados automaticamente pelo conteúdo — ajuste abaixo se precisar.</p>
               </div>
-              <button type="button" onclick="closeUniversalMapper()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition">Fechar</button>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Banco / Origem</label>
-                <input id="univ-origin-input" type="text" oninput="renderUniversalMapperPreview()" placeholder="Ex: Cartão Nubank, C6 Bank" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400" />
-              </div>
-              <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Regra de Sinal (Tipo)</label>
-                <select id="univ-sign-mode" onchange="renderUniversalMapperPreview()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400">
-                  <option value="card_pos_expense">Cartão (+ = Gasto, − = Estorno/Pag.)</option>
-                  <option value="bank_neg_expense">Conta Corrente (− = Gasto, + = Entrada)</option>
-                  <option value="all_expense">Tudo como Despesa</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Competência (Opcional)</label>
-                <input id="univ-billing-month" type="month" onchange="renderUniversalMapperPreview()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400" />
-              </div>
-              <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Linha do Cabeçalho</label>
-                <select id="univ-header-row" onchange="onUniversalHeaderRowChange()" class="w-full bg-[#040d09] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400"></select>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-univ-ai-cat" onclick="openAiCategorizeFromUniversal()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold transition">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  <span id="btn-univ-ai-label">Categorizar 'Outros' com IA</span>
+                </button>
+                <button type="button" onclick="closeUniversalMapper()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Cancelar</button>
+                <button type="button" onclick="confirmUniversalImportDirect()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-600/20">Confirmar Importação</button>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Coluna de Data</label>
-                <select id="univ-col-date" onchange="renderUniversalMapperPreview()" class="w-full bg-[#040d09] border border-emerald-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+            <!-- Compact Adaptive Mapping Controls -->
+            <div class="bg-[#040d09]/70 border border-[#122b20] rounded-xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wide text-[#e6c975]">Configuração Adaptável do Layout</span>
+                <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+                  <input id="univ-remember-mapping" type="checkbox" checked class="rounded border-emerald-600/50 bg-[#040d09] text-emerald-500 focus:ring-emerald-500" />
+                  <span>Lembrar este mapeamento para próximos arquivos</span>
+                </label>
               </div>
-              <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Coluna de Descrição</label>
-                <select id="univ-col-desc" onchange="renderUniversalMapperPreview()" class="w-full bg-[#040d09] border border-emerald-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Banco / Origem (detectado do conteúdo)</label>
+                  <input id="univ-origin-input" type="text" oninput="renderUniversalMapperPreview()" placeholder="Ex: Cartão Nubank, C6 Bank" class="w-full bg-[#081812] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Regra de Sinal (Tipo)</label>
+                  <select id="univ-sign-mode" onchange="renderUniversalMapperPreview()" class="w-full bg-[#081812] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400">
+                    <option value="card_pos_expense">Cartão (+ = Gasto, − = Estorno/Pag.)</option>
+                    <option value="bank_neg_expense">Conta Corrente (− = Gasto, + = Entrada)</option>
+                    <option value="all_expense">Tudo como Despesa</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Competência (Opcional)</label>
+                  <input id="univ-billing-month" type="month" onchange="renderUniversalMapperPreview()" class="w-full bg-[#081812] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Linha do Cabeçalho</label>
+                  <select id="univ-header-row" onchange="onUniversalHeaderRowChange()" class="w-full bg-[#081812] border border-[#122b20] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400"></select>
+                </div>
               </div>
-              <div>
-                <label class="block text-[11px] text-slate-400 mb-1">Coluna de Valor (R$)</label>
-                <select id="univ-col-amount" onchange="renderUniversalMapperPreview()" class="w-full bg-[#040d09] border border-emerald-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Coluna de Data</label>
+                  <select id="univ-col-date" onchange="renderUniversalMapperPreview()" class="w-full bg-[#081812] border border-emerald-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Coluna de Descrição</label>
+                  <select id="univ-col-desc" onchange="renderUniversalMapperPreview()" class="w-full bg-[#081812] border border-emerald-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-400 mb-1">Coluna de Valor (R$)</label>
+                  <select id="univ-col-amount" onchange="renderUniversalMapperPreview()" class="w-full bg-[#081812] border border-emerald-700/50 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"></select>
+                </div>
               </div>
             </div>
 
-            <!-- Live Sample Preview -->
-            <div class="space-y-2">
-              <div id="univ-preview-stats" class="flex flex-wrap items-center gap-2 text-[11px]"></div>
-              <div class="overflow-x-auto border border-[#122b20] rounded-xl">
-                <table class="w-full text-xs text-left">
-                  <thead class="text-[11px] text-slate-400 bg-[#040d09]">
-                    <tr>
-                      <th class="py-2 px-3">Data</th>
-                      <th class="py-2 px-3">Descrição</th>
-                      <th class="py-2 px-3">Tipo</th>
-                      <th class="py-2 px-3">Categoria Auto</th>
-                      <th class="py-2 px-3 text-right">Valor</th>
-                    </tr>
-                  </thead>
-                  <tbody id="univ-preview-tbody" class="divide-y divide-[#122b20]"></tbody>
-                </table>
-              </div>
-            </div>
+            <!-- 3 Summary KPI Cards (identical to Gastos Import Preview) -->
+            <div id="univ-preview-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
 
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
-                <input id="univ-remember-mapping" type="checkbox" checked class="rounded border-emerald-600/50 bg-[#040d09] text-emerald-500 focus:ring-emerald-500" />
-                <span>Lembrar este mapeamento para próximos arquivos desse banco</span>
-              </label>
-              <button type="button" onclick="confirmUniversalMapperToPreview()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#006039] to-[#008550] hover:brightness-110 text-white text-xs font-semibold transition shadow-lg shadow-emerald-900/40">
-                <i data-lucide="arrow-right-circle" class="w-4 h-4"></i>
-                Enviar para Pré-visualização de Importação
-              </button>
-            </div>
+            <!-- Full File Preview Card & Scrollable Complete Table (identical to Gastos Import Preview) -->
+            <div id="univ-preview-file-card" class="bg-[#040d09] border border-[#122b20] rounded-xl p-4 space-y-3"></div>
           </div>
         </div>
 
@@ -9204,21 +9199,48 @@
       if (inp) inp.value = '';
     }
 
-    function guessUniversalOrigin(fileName, sampleText = '') {
-      const joined = normalizeText(`${fileName} ${sampleText}`);
-      const isCard = /FATURA|CARTAO|CARD|CREDIT|CREDITO|NUBANK_20\d{2}/.test(joined);
-      if (/NUBANK|\bNU[\s_-]|NU_/.test(joined)) return isCard ? 'Cartão Nubank' : 'Conta Nubank';
-      if (/\bC6\b|C6BANK|C6_/.test(joined)) return isCard ? 'Cartão C6' : 'C6 Bank';
-      if (/\bINTER\b|BANCO INTER/.test(joined)) return isCard ? 'Cartão Inter' : 'Banco Inter';
+    function guessUniversalOrigin(contentText = '', headerSig = '', fallbackIsCard = false) {
+      const content = normalizeText(contentText);
+      const sig = normalizeText(headerSig);
+      const joined = `${content} ${sig}`;
+
+      // 1. Exact bank structural/header signatures (independent of filename!)
+      if (sig.includes('DATA DE COMPRA') && (sig.includes('FINAL DO CARTAO') || sig.includes('NOME NO CARTAO'))) {
+        return 'Cartão C6';
+      }
+      if ((sig === 'DATE|TITLE|AMOUNT' || sig === 'DATE|CATEGORY|TITLE|AMOUNT') || (sig.includes('TITLE') && sig.includes('AMOUNT') && sig.includes('DATE'))) {
+        return 'Cartão Nubank';
+      }
+      if (sig.includes('DATA') && sig.includes('VALOR') && sig.includes('IDENTIFICADOR') && sig.includes('DESCRICAO')) {
+        return 'Conta Nubank';
+      }
+      if (content.includes('BTG PACTUAL') || content.includes('BANCO BTG') || (content.includes('RESUMO DA FATURA') && content.includes('BTG')) || (sig.includes('ESTABELECIMENTO') && content.includes('BTG'))) {
+        const isCard = fallbackIsCard || /FATURA|CARTAO|COMPRA|PARCELA|CREDITO|VENCIMENTO|ESTABELECIMENTO/.test(joined);
+        return isCard ? 'Cartão BTG' : 'Conta BTG';
+      }
+      if (content.includes('ITAU UNIBANCO') || content.includes('BANCO ITAU') || /\bITAU\b/.test(content) || (content.includes('LANCAMENTOS') && content.includes('SALDO DO DIA')) || (content.includes('RAZAO SOCIAL') && content.includes('AGENCIA'))) {
+        const isCard = fallbackIsCard || /FATURA|CARTAO|CREDITO|PARCELA|VENCIMENTO/.test(joined);
+        return isCard ? 'Cartão Itaú' : 'Conta Itaú';
+      }
+
+      // 2. Institution names detected strictly inside document content/headers
+      const isCard = fallbackIsCard || /FATURA|CARTAO|CARD|CREDITO|CREDIT|PARCELA|VENCIMENTO|ESTABELECIMENTO/.test(joined);
+      if (/NUBANK|NU PAGAMENTOS|NU FINANCEIRA|NUCONTA/.test(joined)) return isCard ? 'Cartão Nubank' : 'Conta Nubank';
+      if (/C6\s*BANK|BANCO\s*C6|\bC6\b/.test(joined)) return isCard ? 'Cartão C6' : 'C6 Bank';
+      if (/BANCO\s*INTER|INTERMEDIUM|INTER\s*S\.?A/.test(joined)) return isCard ? 'Cartão Inter' : 'Banco Inter';
       if (/SANTANDER/.test(joined)) return isCard ? 'Cartão Santander' : 'Santander';
-      if (/BRADESCO/.test(joined)) return isCard ? 'Cartão Bradesco' : 'Bradesco';
-      if (/\bXP\b|XP INVEST/.test(joined)) return 'Cartão XP';
+      if (/BRADESCO|BRADESCARD/.test(joined)) return isCard ? 'Cartão Bradesco' : 'Bradesco';
+      if (/XP\s*INVEST|BANCO\s*XP|CARTAO\s*XP/.test(joined)) return isCard ? 'Cartão XP' : 'Conta XP';
+      if (/BTG/.test(joined)) return isCard ? 'Cartão BTG' : 'Conta BTG';
       if (/PICPAY/.test(joined)) return 'PicPay';
       if (/MERCADO\s*PAGO/.test(joined)) return 'Mercado Pago';
-      if (/CAIXA/.test(joined)) return 'Caixa';
-      if (/BANCO DO BRASIL|\bBB\b/.test(joined)) return 'Banco do Brasil';
-      const base = String(fileName || 'Outro Banco').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-      return base.slice(0, 28) || 'Outro Banco';
+      if (/PAGBANK|PAGSEGURO/.test(joined)) return 'PagBank';
+      if (/NEON/.test(joined)) return 'Neon';
+      if (/SAFRA/.test(joined)) return isCard ? 'Cartão Safra' : 'Safra';
+      if (/CAIXA\s*ECONOMICA/.test(joined)) return 'Caixa';
+      if (/BANCO\s*DO\s*BRASIL/.test(joined)) return isCard ? 'Cartão BB' : 'Banco do Brasil';
+
+      return isCard ? 'Cartão (Outro Banco)' : 'Conta (Outro Banco)';
     }
 
     function loadSavedUniversalMappings() {
@@ -9238,30 +9260,39 @@
       } catch {}
     }
 
+    function isUniversalSummaryNoiseRow(desc) {
+      const norm = normalizeText(desc);
+      if (!norm) return true;
+      return /^(SALDO(\s+(ANTERIOR|FINAL|ATUAL|DO\s+DIA|EM\s+CONTA|BLOQUEADO|DISPONIVEL|TOTAL))?|S\s*A\s*L\s*D\s*O|TOTAL(\s+(DA\s+FATURA|DE\s+COMPRAS|GERAL|LANCAMENTOS|CARTAO))?|SUBTOTAL|RESUMO\s+DA\s+FATURA|LIMITE\s+DISPONIVEL|ENCARGOS\s+ROTATIVO)$/.test(norm);
+    }
+
     function classifyUniversalItem(desc, rawAmount, signMode) {
       const norm = normalizeText(desc);
-      const isPayment = /PAGAMENTO\s+(RECEBIDO|DE\s+FATURA|EFETUADO|CARTAO|DA\s+FATURA)|INCLUSAO\s+DE\s+PAGAMENTO|PGTO\s+FATURA/.test(norm);
-      const isInternalTransf = /TRANSFERENCIA\s+ENTRE\s+CONTAS|APLICACAO\s+RESGATE|RESGATE\s+AUTOMATICO|DINHEIRO\s+GUARDADO|CAIXINHA/.test(norm);
+      const isPayment = /PAGAMENTO\s+(RECEBIDO|DE\s+FATURA|EFETUADO|CARTAO|DA\s+FATURA|ON\s*LINE|MINIMO)|INCLUSAO\s+DE\s+PAGAMENTO|PGTO\s+(FATURA|CARTAO)|FATURA\s+(PAGA|CARTAO|ITAU|BTG|NUBANK|C6|INTER)|DEBITO\s+AUTOMATICO\s+FATURA|INT\s+PAG\s+TIT.*(BTG|NUBANK|C6|ITAU|CARTAO)/.test(norm);
+      const isInternalTransf = /TRANSFERENCIA\s+ENTRE\s+CONTAS|TRANSF\.?\s+ENTRE\s+CONTAS|DINHEIRO\s+GUARDADO|CAIXINHA|COFRINHO|APLICACAO\s+AUTOMATICA|RESGATE\s+AUTOMATICO|MOVIMENTACAO\s+ENTRE\s+CONTAS/.test(norm);
+      const isInvestBroker = /\b(BTG\s+PACTUAL|CLEAR\s+CORRETORA|XP\s+INVESTIMENTOS|AVENUE\s+SECURITIES|NUINVEST|RICO\s+CORRETORA|TESOURO\s+DIRETO|CORRETORA\s+DE\s+VALORES)\b/.test(norm) && signMode === 'bank_neg_expense';
 
       let type = 'despesa';
       let amount = Math.abs(rawAmount);
 
-      if (signMode === 'card_pos_expense') {
-        if (rawAmount < 0) {
-          type = isPayment ? 'pagamento_fatura' : 'receita';
-        } else {
-          type = isPayment ? 'pagamento_fatura' : 'despesa';
-        }
+      if (isPayment) {
+        type = 'pagamento_fatura';
+      } else if (isInternalTransf) {
+        type = 'transferencia_interna';
+      } else if (isInvestBroker) {
+        type = rawAmount < 0 ? 'aporte_investimento' : 'resgate_investimento';
+      } else if (signMode === 'card_pos_expense') {
+        type = rawAmount < 0 ? 'receita' : 'despesa';
       } else if (signMode === 'bank_neg_expense') {
-        if (isPayment) type = 'pagamento_fatura';
-        else if (isInternalTransf) type = 'transferencia_interna';
-        else type = rawAmount < 0 ? 'despesa' : 'receita';
+        type = rawAmount < 0 ? 'despesa' : 'receita';
       } else {
-        type = isPayment ? 'pagamento_fatura' : 'despesa';
+        type = 'despesa';
       }
 
       const category = categorize(desc, type);
-      return { type, amount, category };
+      const result = { type, amount, category };
+      syncTypeWithCategory(result);
+      return result;
     }
 
     function sendUniversalBatchToImportPreview(batch) {
@@ -9324,7 +9355,7 @@
       const acctTypeMatch = text.match(/<ACCTTYPE>\s*([^<\r\n]+)/i) || text.match(/<CCACCTFROM>/i);
       const isCard = Boolean(text.match(/<CREDITCARDMSGSRSV1>|<CCACCTFROM>/i));
       const orgName = orgMatch ? orgMatch[1].trim() : '';
-      const origin = guessUniversalOrigin(fileName, `${orgName} ${isCard ? 'CARTAO' : ''}`);
+      const origin = guessUniversalOrigin(`${orgName} ${text.slice(0, 1200)}`, '', isCard);
 
       const blocks = text.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || text.split(/<STMTTRN>/i).slice(1);
       const items = [];
@@ -9426,7 +9457,8 @@
         }).join('');
       }
 
-      document.getElementById('univ-file-label').textContent = file.name;
+      const headerEl = document.getElementById('univ-file-label');
+      if (headerEl) headerEl.textContent = file.name;
       populateUniversalColumnSelectors(bestHeaderIdx);
       hideUniversalStatus();
       document.getElementById('univ-mapper-panel').classList.remove('hidden');
@@ -9461,12 +9493,13 @@
       const savedAll = loadSavedUniversalMappings();
       const saved = savedAll[sig];
       const badgeEl = document.getElementById('univ-saved-badge');
+      const contentSampleText = univState.rows.slice(0, 35).map(r => (r || []).join(' ')).join(' ');
 
       if (saved && saved.colDate < headers.length && saved.colDesc < headers.length && saved.colAmount < headers.length) {
         dateSel.value = String(saved.colDate);
         descSel.value = String(saved.colDesc);
         amtSel.value = String(saved.colAmount);
-        document.getElementById('univ-origin-input').value = saved.origin || guessUniversalOrigin(univState.fileName, sig);
+        document.getElementById('univ-origin-input').value = saved.origin || guessUniversalOrigin(contentSampleText, sig, false);
         document.getElementById('univ-sign-mode').value = saved.signMode || 'card_pos_expense';
         if (badgeEl) badgeEl.textContent = `✓ Mapeamento salvo reconhecido automaticamente para "${saved.origin}"!`;
       } else {
@@ -9513,22 +9546,20 @@
         descSel.value = String(Math.max(0, colDesc));
         amtSel.value = String(Math.max(0, colAmount));
 
-        // Guess origin & sign mode from headers + values
-        const headerJoined = normalizeText(headers.join(' '));
-        const guessedOrigin = guessUniversalOrigin(univState.fileName, headerJoined);
-        document.getElementById('univ-origin-input').value = guessedOrigin;
-
+        // Guess origin & sign mode strictly from document content + headers + values (NEVER filename!)
         const amtValues = sampleRows.map(r => parseMoney(r[Math.max(0, colAmount)])).filter(v => !isNaN(v) && v !== 0);
         const posCount = amtValues.filter(v => v > 0).length;
         const negCount = amtValues.filter(v => v < 0).length;
-        const looksLikeCard = /CARTAO|FATURA|TITLE|PARCELA|FINAL DO CARTAO|NUBANK_20\d{2}/.test(normalizeText(`${univState.fileName} ${headerJoined} ${guessedOrigin}`));
-        document.getElementById('univ-sign-mode').value = (looksLikeCard || posCount > negCount * 1.5) ? 'card_pos_expense' : 'bank_neg_expense';
-        if (badgeEl) badgeEl.textContent = 'Colunas detectadas automaticamente — confira a prévia abaixo e ajuste se precisar.';
+        const looksLikeCard = /CARTAO|FATURA|TITLE|PARCELA|FINAL DO CARTAO|ESTABELECIMENTO|CREDITO/.test(normalizeText(`${contentSampleText} ${sig}`)) || posCount > negCount * 1.5;
+        const guessedOrigin = guessUniversalOrigin(contentSampleText, sig, looksLikeCard);
+        document.getElementById('univ-origin-input').value = guessedOrigin;
+        document.getElementById('univ-sign-mode').value = looksLikeCard ? 'card_pos_expense' : 'bank_neg_expense';
+        if (badgeEl) badgeEl.textContent = `Banco detectado pelo conteúdo: ${guessedOrigin} — confira todos os lançamentos abaixo antes de confirmar.`;
       }
 
-      // Auto-guess billing month from filename (e.g. nubank-2026-11.csv)
-      const ymMatch = univState.fileName.match(/(20\d{2})[-_](\d{2})/);
-      document.getElementById('univ-billing-month').value = ymMatch ? `${ymMatch[1]}-${ymMatch[2]}` : '';
+      // Auto-detect billing month from document text (e.g., "Novembro 2026") if present
+      const monthFromText = detectPortugueseMonthYear(contentSampleText);
+      document.getElementById('univ-billing-month').value = monthFromText || '';
 
       renderUniversalMapperPreview();
     }
@@ -9548,7 +9579,7 @@
         const date = parseExcelDate(r[colDate]);
         const desc = String(r[colDesc] ?? '').trim().replace(/\s+/g, ' ');
         const rawAmt = parseMoney(r[colAmount]);
-        if (!date || !desc || isNaN(rawAmt) || rawAmt === 0) {
+        if (!date || !desc || isUniversalSummaryNoiseRow(desc) || isNaN(rawAmt) || rawAmt === 0) {
           skipped++;
           continue;
         }
@@ -9566,46 +9597,147 @@
       return { items, skipped, origin, signMode, fixedMonth, colDate, colDesc, colAmount };
     }
 
-    function renderUniversalMapperPreview() {
-      const { items, skipped } = extractUniversalMappedItems();
-      const statsEl = document.getElementById('univ-preview-stats');
-      const tbody = document.getElementById('univ-preview-tbody');
-      if (!statsEl || !tbody) return;
-
-      const desp = items.filter(i => i.type === 'despesa');
-      const rec = items.filter(i => i.type === 'receita');
-      const sumDesp = desp.reduce((s, i) => s + i.amount, 0);
-      const sumRec = rec.reduce((s, i) => s + i.amount, 0);
-
-      statsEl.innerHTML = `
-        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 font-semibold">${items.length} lançamentos lidos</span>
-        <span class="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-300">${desp.length} despesas (${formatBRL(sumDesp)})</span>
-        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-300">${rec.length} entradas (${formatBRL(sumRec)})</span>
-        ${skipped ? `<span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400">${skipped} linhas ignoradas</span>` : ''}
-      `;
-
-      if (!items.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-500">Nenhum lançamento válido com essas colunas. Tente trocar a Linha do Cabeçalho ou as colunas acima.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = items.slice(0, 8).map(it => `
-        <tr class="hover:bg-[#040d09]/40">
-          <td class="py-2 px-3 text-slate-300 whitespace-nowrap">${formatDateBR(it.date)}</td>
-          <td class="py-2 px-3 text-white truncate max-w-[260px]">${it.description}</td>
-          <td class="py-2 px-3 whitespace-nowrap">
-            <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${it.type === 'despesa' ? 'bg-rose-500/15 text-rose-300' : (it.type === 'receita' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300')}">${it.type}</span>
-          </td>
-          <td class="py-2 px-3 text-slate-300 whitespace-nowrap">${it.category}</td>
-          <td class="py-2 px-3 text-right font-semibold whitespace-nowrap ${it.type === 'despesa' ? 'text-rose-400' : 'text-emerald-400'}">${formatBRL(it.amount)}</td>
-        </tr>
-      `).join('') + (items.length > 8 ? `<tr><td colspan="5" class="py-2 px-3 text-center text-[11px] text-slate-500">... e mais ${items.length - 8} lançamento(s)</td></tr>` : '');
+    function buildCurrentUniversalBatch() {
+      const res = extractUniversalMappedItems();
+      const billingMonth = res.fixedMonth || getPredominantMonth(res.items) || new Date().toISOString().slice(0, 7);
+      const batch = {
+        fileName: univState.fileName,
+        formatLabel: `Universal (${res.origin})`,
+        origin: res.origin,
+        billingMonth,
+        isVariableMonth: !res.fixedMonth && res.signMode === 'bank_neg_expense',
+        items: res.items
+      };
+      computeHashesAndDeduplicate(batch);
+      return { res, batch };
     }
 
-    function confirmUniversalMapperToPreview() {
-      const res = extractUniversalMappedItems();
-      if (!res.items.length) {
-        showToast('Ajuste as colunas até aparecerem lançamentos válidos na prévia.', 'warning');
+    function renderUniversalMapperPreview() {
+      const summaryEl = document.getElementById('univ-preview-summary');
+      const fileCardEl = document.getElementById('univ-preview-file-card');
+      const aiBtn = document.getElementById('btn-univ-ai-cat');
+      const aiLbl = document.getElementById('btn-univ-ai-label');
+      if (!summaryEl || !fileCardEl) return;
+
+      const { res, batch } = buildCurrentUniversalBatch();
+      const items = batch.processedItems || [];
+
+      const despesasItems = items.filter(i => i.type === 'despesa');
+      const receitasItems = items.filter(i => i.type === 'receita');
+      const pixRecItems = items.filter(i => i.type === 'pix_recebido');
+      const pagFatura = items.filter(i => i.type === 'pagamento_fatura').length;
+      const transf = items.filter(i => i.type === 'transferencia_interna').length;
+      const aportes = items.filter(i => i.type === 'aporte_investimento').length;
+      const resgates = items.filter(i => i.type === 'resgate_investimento').length;
+
+      const sumReceitas = receitasItems.reduce((s, i) => s + i.amount, 0);
+      const sumDespesas = despesasItems.reduce((s, i) => s + i.amount, 0);
+      const sumPixRec = pixRecItems.reduce((s, i) => s + i.amount, 0);
+      const netDespesas = sumDespesas - sumPixRec;
+      const fileSaldo = sumReceitas - netDespesas;
+      const fileSaldoText = fileSaldo > 0 ? `+${formatBRL(fileSaldo)}` : formatBRL(fileSaldo);
+      const saldoLabel = fileSaldo > 0 ? 'Saldo positivo (entrando)' : (fileSaldo < 0 ? 'Saldo negativo (saindo)' : 'Saldo zerado');
+      const totalRelevantCount = receitasItems.length + despesasItems.length + pixRecItems.length;
+
+      const outrosCount = despesasItems.filter(i => i.category === 'Outros').length;
+      if (aiBtn && aiLbl) {
+        aiBtn.classList.toggle('hidden', outrosCount === 0);
+        aiLbl.textContent = `Categorizar 'Outros' com IA (${outrosCount})`;
+      }
+
+      // Exact same 3 summary KPI cards as Gastos Import Preview
+      summaryEl.innerHTML = `
+        <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-4">
+          <span class="text-[11px] font-medium uppercase tracking-wide text-slate-400">Entradas (Receitas)</span>
+          <p class="text-xl font-bold text-emerald-400 mt-1 tabular-nums">${sumReceitas > 0 ? '+' + formatBRL(sumReceitas) : formatBRL(0)}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">${receitasItems.length} ${receitasItems.length === 1 ? 'lançamento' : 'lançamentos'}</p>
+        </div>
+        <div class="bg-[#040d09] border border-[#122b20] rounded-xl p-4">
+          <span class="text-[11px] font-medium uppercase tracking-wide text-slate-400">Saídas (Despesas)</span>
+          <p class="text-xl font-bold text-rose-400 mt-1 tabular-nums">${netDespesas > 0 ? '-' + formatBRL(netDespesas) : formatBRL(Math.abs(netDespesas))}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">${despesasItems.length} ${despesasItems.length === 1 ? 'lançamento' : 'lançamentos'}${pixRecItems.length ? ` • −${formatBRL(sumPixRec)} PIX Rec.` : ''}</p>
+        </div>
+        <div class="bg-[#040d09] border border-emerald-600/40 rounded-xl p-4">
+          <span class="text-[11px] font-medium uppercase tracking-wide text-slate-400">Saldo Total da Importação</span>
+          <p class="text-xl font-bold mt-1 tabular-nums ${fileSaldo >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fileSaldoText}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">${saldoLabel} • ${totalRelevantCount} ${totalRelevantCount === 1 ? 'lançamento' : 'lançamentos'}</p>
+        </div>
+      `;
+
+      // Exact same file header + complete scrollable table (ALL rows, zero truncation!)
+      fileCardEl.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold text-white text-sm">${batch.fileName}</span>
+              <span class="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 text-[11px] font-medium">${batch.formatLabel}</span>
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${fileSaldo >= 0 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">Saldo: ${fileSaldoText}</span>
+            </div>
+            <div class="flex flex-wrap gap-2 mt-2 text-[11px]">
+              <span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300">${despesasItems.length} despesas (${sumDespesas > 0 ? '-' + formatBRL(sumDespesas) : formatBRL(0)})</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300">${receitasItems.length} receitas (${sumReceitas > 0 ? '+' + formatBRL(sumReceitas) : formatBRL(0)})</span>
+              ${pixRecItems.length ? `<span class="px-2 py-0.5 rounded bg-teal-500/15 text-teal-300">${pixRecItems.length} PIX rec. (${sumPixRec >= 0 ? '−' + formatBRL(sumPixRec) + ' gastos' : '+' + formatBRL(Math.abs(sumPixRec))})</span>` : ''}
+              ${aportes ? `<span class="px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300">${aportes} aporte inv.</span>` : ''}
+              ${resgates ? `<span class="px-2 py-0.5 rounded bg-teal-500/10 text-teal-300">${resgates} resgate inv.</span>` : ''}
+              ${pagFatura ? `<span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300">${pagFatura} pag. fatura (ignorado)</span>` : ''}
+              ${transf ? `<span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300">${transf} transf. interna (ignorada)</span>` : ''}
+              ${batch.duplicatesCount ? `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400">${batch.duplicatesCount} duplicados ignorados</span>` : ''}
+            </div>
+          </div>
+          <span class="text-xs text-slate-400 shrink-0">${batch.isVariableMonth ? 'Competência por data do extrato' : `Competência: <strong class="text-white">${formatMonthLabel(batch.billingMonth)}</strong>`}</span>
+        </div>
+
+        ${items.length ? `
+          <div class="overflow-x-auto max-h-[460px] overflow-y-auto border border-[#122b20] rounded-lg">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-[#081812] text-slate-400 sticky top-0 z-10">
+                <tr>
+                  <th class="py-2.5 px-3 whitespace-nowrap">Data</th>
+                  <th class="py-2.5 px-3">Descrição</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap">Tipo</th>
+                  <th class="py-2.5 px-3 whitespace-nowrap">Categoria</th>
+                  <th class="py-2.5 px-3 text-right whitespace-nowrap">Valor</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#122b20]">
+                ${items.map(it => `
+                  <tr class="hover:bg-[#081812]/60 transition">
+                    <td class="py-2 px-3 text-slate-400 whitespace-nowrap">${formatDateBR(it.date)}</td>
+                    <td class="py-2 px-3 text-slate-200">${it.description}</td>
+                    <td class="py-2 px-3 text-slate-400 whitespace-nowrap">${formatTypeLabel(it.type)}</td>
+                    <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">${it.category}</span></td>
+                    <td class="py-2 px-3 text-right font-medium whitespace-nowrap tabular-nums ${it.type === 'receita' ? 'text-emerald-400' : (it.type === 'despesa' ? 'text-rose-400' : (it.type === 'pix_recebido' ? (it.amount >= 0 ? 'text-teal-300' : 'text-rose-300') : (it.type === 'aporte_investimento' ? 'text-cyan-300' : (it.type === 'resgate_investimento' ? 'text-sky-300' : (it.type === 'transferencia_interna' ? (it.amount >= 0 ? 'text-emerald-300' : 'text-rose-300') : 'text-amber-300')))))}">${(it.type === 'transferencia_interna' || it.type === 'pix_recebido') && it.amount > 0 ? '+' + formatBRL(it.amount) : formatBRL(it.amount)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : `<p class="text-xs text-slate-500 italic py-4 text-center">${res.items.length ? 'Todos os lançamentos deste arquivo já foram importados anteriormente.' : 'Nenhum lançamento válido com essas colunas. Tente ajustar a Linha do Cabeçalho ou as colunas acima.'}</p>`}
+      `;
+    }
+
+    function openAiCategorizeFromUniversal() {
+      const { res, batch } = buildCurrentUniversalBatch();
+      if (!batch.processedItems.length) return;
+      if (document.getElementById('univ-remember-mapping')?.checked) {
+        saveUniversalMapping(univState.signature, {
+          colDate: res.colDate,
+          colDesc: res.colDesc,
+          colAmount: res.colAmount,
+          origin: res.origin,
+          signMode: res.signMode
+        });
+      }
+      pendingBatches = [batch];
+      closeUniversalMapper();
+      renderImportPreview();
+      openAiCategorizeModal('preview');
+    }
+
+    function confirmUniversalImportDirect() {
+      const { res, batch } = buildCurrentUniversalBatch();
+      if (!batch.processedItems.length) {
+        showToast(res.items.length ? 'Todos os lançamentos deste arquivo já foram importados.' : 'Ajuste as colunas até aparecerem lançamentos válidos na prévia.', 'warning');
         return;
       }
       if (document.getElementById('univ-remember-mapping')?.checked) {
@@ -9617,17 +9749,9 @@
           signMode: res.signMode
         });
       }
-      const billingMonth = res.fixedMonth || getPredominantMonth(res.items) || new Date().toISOString().slice(0, 7);
-      const batch = {
-        fileName: univState.fileName,
-        formatLabel: `Universal (${res.origin})`,
-        origin: res.origin,
-        billingMonth,
-        isVariableMonth: !res.fixedMonth && res.signMode === 'bank_neg_expense',
-        items: res.items
-      };
+      pendingBatches = [batch];
       closeUniversalMapper();
-      sendUniversalBatchToImportPreview(batch);
+      confirmImport();
     }
 
     // --- 3. UNIVERSAL PDF READER VIA GEMINI FLASH ---
@@ -9655,8 +9779,9 @@
       const model = models[0] || 'gemini-2.5-flash';
       const CHUNK_LINES = 140;
       const totalChunks = Math.ceil(lines.length / CHUNK_LINES);
-      let detectedBank = guessUniversalOrigin(file.name, lines.slice(0, 30).map(l => l.text).join(' '));
-      let detectedDocType = /FATURA|CARTAO|VENCIMENTO/i.test(lines.slice(0, 40).map(l => l.text).join(' ')) ? 'cartao' : 'conta';
+      const pdfHeaderText = lines.slice(0, 40).map(l => l.text).join(' ');
+      let detectedDocType = /FATURA|CARTAO|VENCIMENTO/i.test(pdfHeaderText) ? 'cartao' : 'conta';
+      let detectedBank = guessUniversalOrigin(pdfHeaderText, '', detectedDocType === 'cartao');
       let detectedBillingMonth = null;
       const allExtracted = [];
 
@@ -9667,7 +9792,7 @@
         const prompt = `Você é um extrator rigoroso de extratos bancários e faturas de cartão brasileiros (Nubank, C6, Inter, Itaú, BTG, Bradesco, Santander, XP, etc.).
 Extraia TODOS os lançamentos individuais do trecho abaixo e devolva APENAS um JSON válido com esta estrutura exata:
 {
-  "bankName": "Nome curto da origem, ex: Cartão Nubank, Conta Nubank, Cartão C6, C6 Bank",
+  "bankName": "Nome curto da instituição financeira detectado EXCLUSIVAMENTE pelo conteúdo/cabeçalho do texto (nunca pelo nome do arquivo), ex: Cartão Nubank, Conta Nubank, Cartão C6, C6 Bank, Cartão Itaú, Conta Itaú, Cartão BTG",
   "documentType": "cartao" ou "conta",
   "billingMonth": "YYYY-MM" (mês da fatura ou predominante, se visível, senão null),
   "items": [
@@ -9681,13 +9806,14 @@ Extraia TODOS os lançamentos individuais do trecho abaixo e devolva APENAS um J
 }
 
 REGRAS CRÍTICAS:
+- Identifique "bankName" pelo texto do banco dentro do PDF (logotipo/texto/cabeçalho/CNPJ/rodapé), NÃO pelo nome do arquivo.
 - "amount" deve ser SEMPRE um número positivo (sem R$, sem sinal negativo).
 - NÃO inclua linhas de subtotal, total da fatura, saldo anterior, saldo final, limite disponível, juros futuros ou cabeçalhos.
 - Se uma linha tiver data sem ano (ex: "12 NOV"), infira o ano pelo contexto da fatura/extrato.
 - Pagamento da própria fatura = type "pagamento_fatura". Estorno/crédito no cartão = type "receita". Compra/saída = type "despesa".
 - Se não houver lançamentos neste bloco, retorne "items": [].
 
-TEXTO DO PDF (${file.name}, parte ${c + 1}/${totalChunks}):
+TEXTO DO PDF (parte ${c + 1}/${totalChunks}):
 ${sliceText}`;
 
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
